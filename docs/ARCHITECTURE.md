@@ -14,7 +14,7 @@ UI (screens, components)
 - UI renders and collects input. It does not talk to SQLite.
 - Business logic validates with Zod and updates Zustand.
 - Repositories own SQL and map rows to domain types.
-- The Phase 2 schema, Phase 3.1 services, and Phase 3.2 item screens are implemented. Phase 3.2.1 restyles those screens. Location management and the home dashboard are not. See `docs/DATABASE.md` and `docs/DESIGN.md`.
+- The Phase 2 schema, Phase 3.1 services, Phase 3.2 item screens, and Phase 3.3 location screens and home dashboard are implemented. See `docs/DATABASE.md` and `docs/DESIGN.md`.
 - ASP.NET Core is out of scope until Phase 6. No sync client before then.
 
 ## Frontend (`front-end/`)
@@ -38,14 +38,18 @@ Screens call `loadInventoryServices()`. They do not use SQL.
 
 | Route | Screen |
 | --- | --- |
-| `/` | Home tab |
+| `/` | Home dashboard |
 | `/settings` | Appearance: system, light, or dark |
 | `/inventory` | Item list, search, and location filters |
 | `/inventory/new` | Add item |
 | `/inventory/[id]` | Item details and delete |
 | `/inventory/[id]/edit` | Edit item |
+| `/locations` | Location list with item counts |
+| `/locations/new` | Add location |
+| `/locations/[id]` | Location details, items, and delete |
+| `/locations/[id]/edit` | Rename location |
 
-The Inventory tab owns a stack, so add, details, and edit are not extra tabs. The list reloads when it gains focus. Search requests ignore older responses. The inventory summary uses the unfiltered item list. Web shows that local storage is unavailable and does not open the database.
+The Inventory and Locations tabs each own a stack, so create, details, and edit are not extra tabs. Lists reload when they gain focus. Search requests ignore older responses. The inventory summary uses the unfiltered item list. Web shows that local storage is unavailable and does not open the database.
 
 Theme, type, icons, motion, and splash behavior are documented in `docs/DESIGN.md`. Screens read colors from `useTheme()`. The theme preference is stored with AsyncStorage and does not change the SQLite schema.
 

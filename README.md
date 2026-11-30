@@ -24,6 +24,6 @@ Light and dark palettes, Manrope and Cairo, and the provisional brand mark are s
 
 ## Status
 
-Phase 3.2 item screens and the Phase 3.2.1 visual pass are implemented in `front-end/`. Location management and the home dashboard are not.
+Phase 3 item screens, location management, and the home dashboard are implemented in `front-end/`.
 
 See `docs/ROADMAP.md`, `docs/ARCHITECTURE.md`, `docs/DESIGN.md`, and `docs/DATABASE.md`.

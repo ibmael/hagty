@@ -12,6 +12,7 @@ import { AppText } from './AppText';
 const tabIcons: Record<string, AppIconName> = {
   index: 'home',
   inventory: 'archive',
+  locations: 'location',
 };
 
 export function CustomTabBar({ state, descriptors, emitter, navigateToTab, insets }: BottomTabBarProps) {

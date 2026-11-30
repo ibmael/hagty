@@ -16,6 +16,7 @@ export { FormField } from './FormField';
 export { InventoryForm, type InventoryFormValues } from './InventoryForm';
 export { InventoryItemCard } from './InventoryItemCard';
 export { LoadingState } from './LoadingState';
+export { LocationForm } from './LocationForm';
 export { LocationSelector, type LocationOption } from './LocationSelector';
 export { ScreenContainer } from './ScreenContainer';
 export { ScreenHeader } from './ScreenHeader';
