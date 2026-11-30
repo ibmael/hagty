@@ -281,9 +281,42 @@ CREATE INDEX idx_items_category_id ON items(category_id);
 - Deleting a category sets `items.category_id` to null. It does not delete items.
 - Category names are unique ignoring case and surrounding whitespace (`lower(trim(name))`).
 
-## Out of scope for schema version 2
+## Schema version 3
 
-Schema version 2 stores locations, categories, and items only. Consumption, restock, activity history, undo, receipt import, expiry, low stock, shopping lists, expenses, barcodes, images, and notifications are later phases. They need their own approved migrations. Authentication and cloud sync are paused with Phase 6 and are not part of this schema.
+Version 3 adds `inventory_transactions` to record consumption atomically with item quantity updates, while supporting future restock, receipt imports, and undo.
+
+### inventory_transactions
+
+| Column | SQLite type | Constraints |
+| --- | --- | --- |
+| id | TEXT | PRIMARY KEY NOT NULL |
+| item_id | TEXT | NOT NULL, foreign key to `items.id` (`ON DELETE CASCADE`) |
+| transaction_type | TEXT | NOT NULL, `'consume' \| 'restock' \| 'receipt_import' \| 'undo'` |
+| quantity_change | REAL | NOT NULL, `CHECK (quantity_change != 0)` |
+| previous_quantity | REAL | NOT NULL, `CHECK (previous_quantity >= 0)` |
+| resulting_quantity | REAL | NOT NULL, `CHECK (resulting_quantity >= 0)` |
+| note | TEXT | NULL allowed |
+| created_at | TEXT | NOT NULL |
+
+```sql
+CREATE TABLE inventory_transactions (
+  id TEXT PRIMARY KEY NOT NULL,
+  item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+  transaction_type TEXT NOT NULL CHECK (transaction_type IN ('consume', 'restock', 'receipt_import', 'undo')),
+  quantity_change REAL NOT NULL CHECK (quantity_change != 0),
+  previous_quantity REAL NOT NULL CHECK (previous_quantity >= 0),
+  resulting_quantity REAL NOT NULL CHECK (resulting_quantity >= 0),
+  note TEXT,
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX idx_inventory_transactions_item_id ON inventory_transactions(item_id);
+CREATE INDEX idx_inventory_transactions_created_at ON inventory_transactions(created_at DESC);
+```
+
+## Out of scope for schema version 3
+
+Schema version 3 stores locations, categories, items, and consumption transactions. Restock, activity history UI, undo, receipt import, expiry, low stock, shopping lists, expenses, barcodes, images, and notifications are later phases. Authentication and cloud sync are paused with Phase 6 and are not part of this schema.
 
 ## Extensibility
 

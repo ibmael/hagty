@@ -32,6 +32,9 @@ function messageFor(field: PropertyKey | undefined, detail: string | undefined):
     case 'unit':
       return 'Enter a unit.';
     case 'quantity':
+      if (detail?.includes('>0') || detail?.toLowerCase().includes('positive')) {
+        return 'Enter a quantity greater than zero.';
+      }
       return 'Enter a quantity that is zero or greater.';
     case 'locationId':
       return 'Choose a valid location.';

@@ -53,3 +53,10 @@ export class DuplicateCategoryError extends InventoryError {
     this.name = 'DuplicateCategoryError';
   }
 }
+
+export class InsufficientStockError extends InventoryError {
+  constructor() {
+    super('Not enough stock available to consume that amount.');
+    this.name = 'InsufficientStockError';
+  }
+}

@@ -1,6 +1,6 @@
 import { DatabaseError } from './errors';
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export const DATABASE_NAME = 'hagty.db';
 
@@ -36,6 +36,22 @@ CREATE UNIQUE INDEX idx_categories_name_unique ON categories(lower(trim(name)));
 ALTER TABLE items ADD COLUMN category_id TEXT REFERENCES categories(id) ON DELETE SET NULL;
 
 CREATE INDEX idx_items_category_id ON items(category_id);
+`;
+
+export const MIGRATION_V3_SQL = `
+CREATE TABLE inventory_transactions (
+  id TEXT PRIMARY KEY NOT NULL,
+  item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+  transaction_type TEXT NOT NULL CHECK (transaction_type IN ('consume', 'restock', 'receipt_import', 'undo')),
+  quantity_change REAL NOT NULL CHECK (quantity_change != 0),
+  previous_quantity REAL NOT NULL CHECK (previous_quantity >= 0),
+  resulting_quantity REAL NOT NULL CHECK (resulting_quantity >= 0),
+  note TEXT,
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX idx_inventory_transactions_item_id ON inventory_transactions(item_id);
+CREATE INDEX idx_inventory_transactions_created_at ON inventory_transactions(created_at DESC);
 `;
 
 export type MigrationPlan = 'current' | 'migrate';

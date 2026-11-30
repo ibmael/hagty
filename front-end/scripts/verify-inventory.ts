@@ -12,10 +12,12 @@ import { migrate, type Queryable } from '../src/data/migrate.ts';
 import { createCategoryRepository } from '../src/data/repositories/category-repository.ts';
 import { createItemRepository } from '../src/data/repositories/item-repository.ts';
 import { createLocationRepository } from '../src/data/repositories/location-repository.ts';
+import { createTransactionRepository } from '../src/data/repositories/transaction-repository.ts';
 import type { SqlBind, SqlClient } from '../src/data/sql-client.ts';
 import {
   CategoryNotFoundError,
   DuplicateCategoryError,
+  InsufficientStockError,
   InvalidCategoryReferenceError,
   InvalidInputError,
   InvalidLocationReferenceError,
@@ -24,6 +26,7 @@ import {
 } from '../src/domain/errors.ts';
 import { parseQuantityInput } from '../src/inventory/quantity.ts';
 import { createCategoryService } from '../src/services/category-service.ts';
+import { createConsumptionService } from '../src/services/consumption-service.ts';
 import { createItemService } from '../src/services/item-service.ts';
 import { createLocationService } from '../src/services/location-service.ts';
 
@@ -79,6 +82,7 @@ async function setup(path?: string) {
   const locations = createLocationRepository(sql);
   const categories = createCategoryRepository(sql);
   const items = createItemRepository(sql);
+  const transactions = createTransactionRepository(sql);
   const times = [createdAt, createdAt, createdAt, createdAt, createdAt, updatedAt];
   let tick = 0;
   const now = () => {
@@ -93,7 +97,9 @@ async function setup(path?: string) {
     items: createItemService({ items, locations, categories, createId, now }),
     locations: createLocationService({ locations, createId, now }),
     categories: createCategoryService({ categories, createId, now }),
+    consumption: createConsumptionService({ transactions, createId, now }),
     itemRepository: items,
+    transactionRepository: transactions,
   };
 }
 
@@ -279,6 +285,40 @@ const afterCategoryDelete = await app.items.getItem(categorizedItem.id);
 assert.equal(afterCategoryDelete.categoryId, null);
 await assert.rejects(app.categories.getCategory(grains.id), CategoryNotFoundError);
 await assert.rejects(app.categories.deleteCategory(grains.id), CategoryNotFoundError);
+
+// Consumption: decimal quantities, optional notes, validation, insufficient stock, repeated consumptions, and atomic rollback.
+const milk = await app.items.createItem({ name: 'Milk', quantity: 1.5, unit: 'L', locationId: null, categoryId: null });
+const firstConsume = await app.consumption.consumeItem(milk.id, { quantity: 0.25, note: '  Breakfast  ' });
+assert.equal(firstConsume.item.quantity, 1.25);
+assert.equal(firstConsume.transaction.transactionType, 'consume');
+assert.equal(firstConsume.transaction.quantityChange, -0.25);
+assert.equal(firstConsume.transaction.previousQuantity, 1.5);
+assert.equal(firstConsume.transaction.resultingQuantity, 1.25);
+assert.equal(firstConsume.transaction.note, 'Breakfast');
+
+const secondConsume = await app.consumption.consumeItem(milk.id, { quantity: 1.25, note: '   ' });
+assert.equal(secondConsume.item.quantity, 0);
+assert.equal(secondConsume.transaction.note, null);
+assert.equal((await app.transactionRepository.findByItemId(milk.id)).length, 2);
+
+await assert.rejects(app.consumption.consumeItem(milk.id, { quantity: 0.1 }), InsufficientStockError);
+await assert.rejects(app.consumption.consumeItem(milk.id, { quantity: 0 }), InvalidInputError);
+await assert.rejects(app.consumption.consumeItem(milk.id, { quantity: -0.5 }), InvalidInputError);
+await assert.rejects(app.consumption.consumeItem(milk.id, { quantity: Number.NaN }), InvalidInputError);
+
+// Atomic rollback when transaction insert fails inside withTransactionAsync.
+const oats = await app.items.createItem({ name: 'Oats', quantity: 2, unit: 'kg', locationId: null, categoryId: null });
+await assert.rejects(
+  app.transactionRepository.recordConsumption({
+    transactionId: firstConsume.transaction.id, // duplicate primary key forces SQLite failure after UPDATE items
+    itemId: oats.id,
+    quantity: 1,
+    note: null,
+    timestamp: updatedAt,
+  }),
+);
+assert.equal((await app.items.getItem(oats.id)).quantity, 2);
+assert.equal((await app.transactionRepository.findByItemId(oats.id)).length, 0);
 
 app.db.close();
 console.log('Repository and service checks passed against Node SQLite. expo-sqlite was not executed.');

@@ -150,6 +150,7 @@ const styles = StyleSheet.create({
   },
   list: {
     flexGrow: 1,
+    paddingBottom: spacing.lg,
   },
   add: {
     minWidth: 44,

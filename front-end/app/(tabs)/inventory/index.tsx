@@ -7,6 +7,7 @@ import {
   AppIcon,
   AppInput,
   AppText,
+  ConsumeDialog,
   EmptyState,
   ErrorState,
   FilterChip,
@@ -15,9 +16,11 @@ import {
   ScreenHeader,
   Skeleton,
   iconSize,
+  useToast,
 } from '@/src/components';
 import { isDatabaseSupported } from '@/src/data/database';
 import type { Item } from '@/src/domain/item';
+import type { ConsumeItemInput } from '@/src/domain/schemas';
 import { errorMessage } from '@/src/inventory/format';
 import {
   countItemsByCategory,
@@ -26,6 +29,7 @@ import {
   countUncategorized,
 } from '@/src/inventory/summary';
 import { useInventoryStore } from '@/src/state';
+import { hapticSuccess } from '@/src/theme/haptics';
 import { radius, spacing, useTheme } from '@/src/theme';
 
 type LocationFilter = 'all' | 'unassigned' | string;
@@ -93,6 +97,7 @@ function noResultCopy(
 export default function InventoryScreen() {
   const supported = isDatabaseSupported();
   const { colors } = useTheme();
+  const showToast = useToast();
   const request = useRef(0);
   const [search, setSearch] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
@@ -102,12 +107,16 @@ export default function InventoryScreen() {
   const [loading, setLoading] = useState(supported);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [consumeTarget, setConsumeTarget] = useState<Item | null>(null);
+  const [consuming, setConsuming] = useState(false);
+  const [consumeError, setConsumeError] = useState<string | null>(null);
   const loaded = useRef(false);
   const totals = useInventoryStore((state) => state.items);
   const locations = useInventoryStore((state) => state.locations);
   const categories = useInventoryStore((state) => state.categories);
   const refresh = useInventoryStore((state) => state.refresh);
   const searchItems = useInventoryStore((state) => state.searchItems);
+  const consumeItem = useInventoryStore((state) => state.consumeItem);
   const summary = { items: totals.length, locations: locations.length, categories: categories.length };
   const unassignedCount = useMemo(() => countUnassigned(totals), [totals]);
   const locationCounts = useMemo(() => countItemsByLocation(totals), [totals]);
@@ -203,12 +212,50 @@ export default function InventoryScreen() {
     setCategoryFilter('all');
   }
 
+  async function handleConsume(input: ConsumeItemInput) {
+    if (!consumeTarget || consuming) {
+      return;
+    }
+    setConsuming(true);
+    setConsumeError(null);
+    try {
+      await consumeItem(consumeTarget.id, input);
+      await hapticSuccess();
+      setConsumeTarget(null);
+      showToast('Stock updated');
+      await load('load');
+    } catch (saveError) {
+      setConsumeError(errorMessage(saveError));
+    } finally {
+      setConsuming(false);
+    }
+  }
+
+  function openNewItem() {
+    const params: { locationId?: string; categoryId?: string } = {};
+    if (filter !== 'all' && filter !== 'unassigned') {
+      params.locationId = filter;
+    }
+    if (categoryFilter !== 'all' && categoryFilter !== 'uncategorized') {
+      params.categoryId = categoryFilter;
+    }
+    if (params.locationId || params.categoryId) {
+      router.push({ pathname: '/inventory/new', params });
+      return;
+    }
+    router.push('/inventory/new');
+  }
+
   const renderItem = useCallback(
     ({ item }: { item: Item }) => (
       <InventoryItemCard
         item={item}
         locationName={item.locationId ? (locationNames.get(item.locationId) ?? null) : null}
         categoryName={item.categoryId ? (categoryNames.get(item.categoryId) ?? null) : null}
+        onConsume={() => {
+          setConsumeError(null);
+          setConsumeTarget(item);
+        }}
         onPress={() => router.push({ pathname: '/inventory/[id]', params: { id: item.id } })}
       />
     ),
@@ -221,7 +268,7 @@ export default function InventoryScreen() {
         <ScreenHeader
           title="Inventory"
           action={
-            <AnimatedPressable accessibilityRole="button" accessibilityLabel="Add item" onPress={() => router.push('/inventory/new')} style={styles.add}>
+            <AnimatedPressable accessibilityRole="button" accessibilityLabel="Add item" onPress={openNewItem} style={styles.add}>
               <AppText color="primary" variant="label">
                 Add
               </AppText>
@@ -238,7 +285,7 @@ export default function InventoryScreen() {
       <ScreenHeader
         title="Inventory"
         action={
-          <AnimatedPressable accessibilityRole="button" accessibilityLabel="Add item" onPress={() => router.push('/inventory/new')} style={styles.add}>
+          <AnimatedPressable accessibilityRole="button" accessibilityLabel="Add item" onPress={openNewItem} style={styles.add}>
             <AppText color="primary" variant="label">
               Add
             </AppText>
@@ -363,6 +410,19 @@ export default function InventoryScreen() {
             />
           )
         }
+      />
+      <ConsumeDialog
+        busy={consuming}
+        error={consumeError}
+        item={consumeTarget}
+        onCancel={() => {
+          if (!consuming) {
+            setConsumeTarget(null);
+            setConsumeError(null);
+          }
+        }}
+        onConfirm={(input) => void handleConsume(input)}
+        visible={consumeTarget !== null}
       />
     </ScreenContainer>
   );

@@ -5,13 +5,22 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 
-import { categorySchema, itemSchema, locationSchema, quantitySchema, uuidSchema } from '../src/domain/schemas.ts';
+import {
+  categorySchema,
+  consumeItemInputSchema,
+  inventoryTransactionSchema,
+  itemSchema,
+  locationSchema,
+  quantitySchema,
+  uuidSchema,
+} from '../src/domain/schemas.ts';
 import { migrate, type Queryable } from '../src/data/migrate.ts';
-import { INITIAL_MIGRATION_SQL, SCHEMA_VERSION, planMigration } from '../src/data/migration-sql.ts';
+import { INITIAL_MIGRATION_SQL, MIGRATION_V2_SQL, SCHEMA_VERSION, planMigration } from '../src/data/migration-sql.ts';
 
 const locationId = '550e8400-e29b-41d4-a716-446655440000';
 const itemId = '550e8400-e29b-41d4-a716-446655440001';
 const categoryId = '550e8400-e29b-41d4-a716-446655440010';
+const transactionId = '550e8400-e29b-41d4-a716-446655440020';
 const timestamp = '2026-11-30T14:43:00.000Z';
 
 function wrap(db: DatabaseSync): Queryable {
@@ -59,6 +68,7 @@ function expectSqlFailure(db: DatabaseSync, sql: string, params: readonly (strin
 planMigration(1);
 assert.equal(planMigration(0), 'migrate');
 assert.equal(planMigration(1), 'migrate');
+assert.equal(planMigration(2), 'migrate');
 assert.equal(planMigration(SCHEMA_VERSION), 'current');
 assert.throws(() => planMigration(SCHEMA_VERSION + 1), /newer than this app supports/);
 assert.throws(() => planMigration(-1), /Invalid database schema version/);
@@ -66,7 +76,7 @@ assert.throws(() => planMigration(-1), /Invalid database schema version/);
 const fresh = await migratedDatabase();
 const version = fresh.prepare('PRAGMA user_version').get() as { user_version: number };
 assert.equal(version.user_version, SCHEMA_VERSION);
-assert.deepEqual(tableNames(fresh), ['categories', 'items', 'locations']);
+assert.deepEqual(tableNames(fresh), ['categories', 'inventory_transactions', 'items', 'locations']);
 const index = fresh
   .prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_items_location_id'")
   .get() as { name: string } | undefined;
@@ -75,10 +85,14 @@ const categoryIndex = fresh
   .prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_items_category_id'")
   .get() as { name: string } | undefined;
 assert.equal(categoryIndex?.name, 'idx_items_category_id');
+const txItemIndex = fresh
+  .prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_inventory_transactions_item_id'")
+  .get() as { name: string } | undefined;
+assert.equal(txItemIndex?.name, 'idx_inventory_transactions_item_id');
 await migrate(wrap(fresh));
 assert.equal((fresh.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, SCHEMA_VERSION);
 
-// Upgrade from v1 to v2 preserves existing data.
+// Upgrade from v1 to v3 preserves existing data.
 const v1Db = new DatabaseSync(':memory:');
 v1Db.exec('PRAGMA foreign_keys = ON');
 v1Db.exec(INITIAL_MIGRATION_SQL);
@@ -88,14 +102,32 @@ v1Db.prepare(
   'INSERT INTO items (id, name, quantity, unit, location_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
 ).run(itemId, 'Rice', 2, 'kg', locationId, timestamp, timestamp);
 await migrate(wrap(v1Db));
-assert.equal((v1Db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 2);
-assert.deepEqual(tableNames(v1Db), ['categories', 'items', 'locations']);
+assert.equal((v1Db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 3);
+assert.deepEqual(tableNames(v1Db), ['categories', 'inventory_transactions', 'items', 'locations']);
 const upgradedItem = v1Db
   .prepare('SELECT id, name, location_id, category_id FROM items WHERE id = ?')
   .get(itemId) as { id: string; name: string; location_id: string | null; category_id: string | null };
 assert.equal(upgradedItem.name, 'Rice');
 assert.equal(upgradedItem.location_id, locationId);
 assert.equal(upgradedItem.category_id, null);
+
+// Upgrade from v2 to v3 preserves existing categories, locations, and items.
+const v2Db = new DatabaseSync(':memory:');
+v2Db.exec('PRAGMA foreign_keys = ON');
+v2Db.exec(INITIAL_MIGRATION_SQL);
+v2Db.exec(MIGRATION_V2_SQL);
+v2Db.exec('PRAGMA user_version = 2');
+v2Db.prepare('INSERT INTO locations (id, name, created_at) VALUES (?, ?, ?)').run(locationId, 'Pantry', timestamp);
+v2Db.prepare('INSERT INTO categories (id, name, created_at) VALUES (?, ?, ?)').run(categoryId, 'Grains', timestamp);
+v2Db.prepare(
+  'INSERT INTO items (id, name, quantity, unit, location_id, category_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+).run(itemId, 'Rice', 2, 'kg', locationId, categoryId, timestamp, timestamp);
+await migrate(wrap(v2Db));
+assert.equal((v2Db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 3);
+const v2Item = v2Db
+  .prepare('SELECT id, name, location_id, category_id FROM items WHERE id = ?')
+  .get(itemId) as { id: string; name: string; location_id: string | null; category_id: string | null };
+assert.equal(v2Item.category_id, categoryId);
 
 const newer = new DatabaseSync(':memory:');
 newer.exec(`PRAGMA user_version = ${SCHEMA_VERSION + 1}`);
@@ -217,6 +249,41 @@ assert.equal(
     updatedAt: '2026-11-30T14:43:00.000+02:00',
   }).success,
   false,
+);
+
+expectSqlFailure(
+  db,
+  'INSERT INTO inventory_transactions (id, item_id, transaction_type, quantity_change, previous_quantity, resulting_quantity, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+  [transactionId, itemId, 'invalid', -1, 1.5, 0.5, null, timestamp],
+);
+expectSqlFailure(
+  db,
+  'INSERT INTO inventory_transactions (id, item_id, transaction_type, quantity_change, previous_quantity, resulting_quantity, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+  [transactionId, itemId, 'consume', 0, 1.5, 1.5, null, timestamp],
+);
+expectSqlFailure(
+  db,
+  'INSERT INTO inventory_transactions (id, item_id, transaction_type, quantity_change, previous_quantity, resulting_quantity, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+  [transactionId, itemId, 'consume', -2, 1.5, -0.5, null, timestamp],
+);
+
+assert.equal(consumeItemInputSchema.safeParse({ quantity: 0 }).success, false);
+assert.equal(consumeItemInputSchema.safeParse({ quantity: -1 }).success, false);
+assert.equal(consumeItemInputSchema.safeParse({ quantity: Number.NaN }).success, false);
+assert.equal(consumeItemInputSchema.safeParse({ quantity: 0.5, note: '   ' }).data?.note, null);
+assert.equal(consumeItemInputSchema.safeParse({ quantity: 0.5, note: '  Dinner  ' }).data?.note, 'Dinner');
+assert.equal(
+  inventoryTransactionSchema.safeParse({
+    id: transactionId,
+    itemId,
+    transactionType: 'consume',
+    quantityChange: -0.5,
+    previousQuantity: 1.5,
+    resultingQuantity: 1,
+    note: null,
+    createdAt: timestamp,
+  }).success,
+  true,
 );
 
 console.log('Generic Node SQLite and Zod checks passed. expo-sqlite was not executed.');

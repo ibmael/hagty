@@ -2,9 +2,10 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { AppButton, AppIcon, AppText, ConfirmDialog, EmptyState, ErrorState, LoadingState, ScreenContainer, ScreenHeader, iconSize } from '@/src/components';
+import { AppButton, AppIcon, AppText, ConfirmDialog, ConsumeDialog, EmptyState, ErrorState, LoadingState, ScreenContainer, ScreenHeader, iconSize } from '@/src/components';
 import { isDatabaseSupported } from '@/src/data/database';
 import type { Item } from '@/src/domain/item';
+import type { ConsumeItemInput } from '@/src/domain/schemas';
 import { errorMessage, formatTimestamp } from '@/src/inventory/format';
 import { useHideTabBar } from '@/src/navigation/useHideTabBar';
 import { useInventoryStore } from '@/src/state';
@@ -29,9 +30,13 @@ export default function ItemDetailsScreen() {
   const getItem = useInventoryStore((state) => state.getItem);
   const getLocation = useInventoryStore((state) => state.getLocation);
   const getCategory = useInventoryStore((state) => state.getCategory);
+  const consumeItem = useInventoryStore((state) => state.consumeItem);
   const deleteItem = useInventoryStore((state) => state.deleteItem);
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [consumingOpen, setConsumingOpen] = useState(false);
+  const [consuming, setConsuming] = useState(false);
+  const [consumeError, setConsumeError] = useState<string | null>(null);
   useHideTabBar();
 
   const load = useCallback(() => {
@@ -85,6 +90,25 @@ export default function ItemDetailsScreen() {
   }, [getCategory, getItem, getLocation, itemId, refresh, supported]);
 
   useFocusEffect(load);
+
+  async function handleConsume(input: ConsumeItemInput) {
+    if (!item || consuming) {
+      return;
+    }
+    setConsuming(true);
+    setConsumeError(null);
+    try {
+      const result = await consumeItem(item.id, input);
+      await hapticSuccess();
+      setItem(result.item);
+      setConsumingOpen(false);
+      showToast('Stock updated');
+    } catch (saveError) {
+      setConsumeError(errorMessage(saveError));
+    } finally {
+      setConsuming(false);
+    }
+  }
 
   async function remove() {
     if (!item || deleting) {
@@ -162,7 +186,16 @@ export default function ItemDetailsScreen() {
           </AppText>
         ) : null}
         <AppButton
+          disabled={item.quantity <= 0}
+          label="Consume"
+          onPress={() => {
+            setConsumeError(null);
+            setConsumingOpen(true);
+          }}
+        />
+        <AppButton
           label="Edit item"
+          variant="secondary"
           onPress={() => router.push({ pathname: '/inventory/[id]/edit', params: { id: item.id } })}
         />
         <Pressable
@@ -176,6 +209,19 @@ export default function ItemDetailsScreen() {
           </AppText>
         </Pressable>
       </ScrollView>
+      <ConsumeDialog
+        busy={consuming}
+        error={consumeError}
+        item={item}
+        onCancel={() => {
+          if (!consuming) {
+            setConsumingOpen(false);
+            setConsumeError(null);
+          }
+        }}
+        onConfirm={(input) => void handleConsume(input)}
+        visible={consumingOpen}
+      />
       <ConfirmDialog
         visible={confirming}
         title="Delete item"

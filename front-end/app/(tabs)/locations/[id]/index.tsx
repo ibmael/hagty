@@ -7,6 +7,7 @@ import {
   AppIcon,
   AppText,
   ConfirmDialog,
+  ConsumeDialog,
   EmptyState,
   ErrorState,
   InventoryItemCard,
@@ -19,6 +20,7 @@ import {
 import { isDatabaseSupported } from '@/src/data/database';
 import type { Item } from '@/src/domain/item';
 import type { Location } from '@/src/domain/location';
+import type { ConsumeItemInput } from '@/src/domain/schemas';
 import { errorMessage } from '@/src/inventory/format';
 import { useHideTabBar } from '@/src/navigation/useHideTabBar';
 import { useInventoryStore } from '@/src/state';
@@ -41,9 +43,13 @@ export default function LocationDetailsScreen() {
   const categories = useInventoryStore((state) => state.categories);
   const getLocation = useInventoryStore((state) => state.getLocation);
   const searchItems = useInventoryStore((state) => state.searchItems);
+  const consumeItem = useInventoryStore((state) => state.consumeItem);
   const deleteLocation = useInventoryStore((state) => state.deleteLocation);
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [consumeTarget, setConsumeTarget] = useState<Item | null>(null);
+  const [consuming, setConsuming] = useState(false);
+  const [consumeError, setConsumeError] = useState<string | null>(null);
   useHideTabBar();
 
   const load = useCallback(() => {
@@ -80,6 +86,25 @@ export default function LocationDetailsScreen() {
   }, [getLocation, locationId, refresh, searchItems, supported]);
 
   useFocusEffect(load);
+
+  async function handleConsume(input: ConsumeItemInput) {
+    if (!consumeTarget || consuming) {
+      return;
+    }
+    setConsuming(true);
+    setConsumeError(null);
+    try {
+      const result = await consumeItem(consumeTarget.id, input);
+      await hapticSuccess();
+      setItems((prev) => prev.map((entry) => (entry.id === result.item.id ? result.item : entry)));
+      setConsumeTarget(null);
+      showToast('Stock updated');
+    } catch (saveError) {
+      setConsumeError(errorMessage(saveError));
+    } finally {
+      setConsuming(false);
+    }
+  }
 
   async function remove() {
     if (!location || deleting) {
@@ -149,6 +174,10 @@ export default function LocationDetailsScreen() {
             }
             item={item}
             locationName={location.name}
+            onConsume={() => {
+              setConsumeError(null);
+              setConsumeTarget(item);
+            }}
             onPress={() => router.push({ pathname: '/inventory/[id]', params: { id: item.id } })}
           />
         )}
@@ -166,7 +195,12 @@ export default function LocationDetailsScreen() {
               </AppText>
             ) : null}
             <AppButton
+              label="Add item"
+              onPress={() => router.push({ pathname: '/inventory/new', params: { locationId: location.id } })}
+            />
+            <AppButton
               label="Rename"
+              variant="secondary"
               onPress={() => router.push({ pathname: '/locations/[id]/edit', params: { id: location.id } })}
             />
             <AppText variant="heading">Items</AppText>
@@ -185,6 +219,19 @@ export default function LocationDetailsScreen() {
             </AppText>
           </Pressable>
         }
+      />
+      <ConsumeDialog
+        busy={consuming}
+        error={consumeError}
+        item={consumeTarget}
+        onCancel={() => {
+          if (!consuming) {
+            setConsumeTarget(null);
+            setConsumeError(null);
+          }
+        }}
+        onConfirm={(input) => void handleConsume(input)}
+        visible={consumeTarget !== null}
       />
       <ConfirmDialog
         busy={deleting}

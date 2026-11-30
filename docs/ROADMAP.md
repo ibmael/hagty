@@ -13,7 +13,7 @@ One phase at a time. Do not start the next phase without approval.
 | 4 | Zustand stores wired to repositories | Implemented. SQLite remains the source of truth. |
 | 5 | Search, filters, empty states, polish | Implemented. Arabic and Latin search folding, location filters, and empty states. On-device visual checks are still pending. |
 | 6 | ASP.NET Core Web API, accounts, and optional sync | Paused. Existing `back-end/` code stays. Do not continue it unless this phase is explicitly resumed. |
-| 7 | Categories, consumption, restock, activity history, and undo | In progress. Phase 7.1 (Categories) implemented; remaining Phase 7 steps not started. |
+| 7 | Categories, consumption, restock, activity history, and undo | In progress. Phases 7.1 (Categories) and 7.2 (Consumption) implemented; restock, history, and undo not started. |
 | 8 | Receipt scanning, OCR, editable receipt review, duplicate detection, inventory import, and receipt history | Not started |
 | 9 | Expiry tracking and low stock | Not started |
 | 10 | Shopping lists | Not started |

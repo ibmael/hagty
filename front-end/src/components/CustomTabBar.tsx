@@ -9,6 +9,11 @@ import { motion, spacing, useTheme } from '@/src/theme';
 import { AppIcon, type AppIconName, iconSize } from './AppIcon';
 import { AppText } from './AppText';
 
+type NestedRouteState = {
+  index?: number;
+  routes?: readonly { name?: string }[];
+};
+
 const tabIcons: Record<string, AppIconName> = {
   index: 'home',
   inventory: 'archive',
@@ -24,8 +29,18 @@ export function CustomTabBar({ state, descriptors, emitter, navigateToTab, inset
   const tabWidth = width / Math.max(state.routes.length, 1);
   const indicatorWidth = 28;
   const offset = useSharedValue(0);
-  const focusedStyle = StyleSheet.flatten(descriptors[state.routes[state.index]?.key]?.options.tabBarStyle);
-  const hidden = focusedStyle?.display === 'none' || keyboardVisible;
+  const focusedRoute = state.routes[state.index] as
+    | (typeof state.routes[number] & { state?: NestedRouteState })
+    | undefined;
+  const nestedState = focusedRoute?.state;
+  let nestedRouteName: string | undefined;
+  if (nestedState && typeof nestedState.index === 'number' && nestedState.routes) {
+    nestedRouteName = nestedState.routes[nestedState.index]?.name;
+  }
+  const onTabRoot = nestedRouteName === undefined || nestedRouteName === 'index';
+  const focusedKey = focusedRoute?.key;
+  const focusedStyle = StyleSheet.flatten(focusedKey != null ? descriptors[focusedKey]?.options.tabBarStyle : undefined);
+  const hidden = (!onTabRoot && focusedStyle?.display === 'none') || keyboardVisible;
 
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));

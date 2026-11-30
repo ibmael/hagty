@@ -1,4 +1,4 @@
-import { INITIAL_MIGRATION_SQL, MIGRATION_V2_SQL, planMigration } from './migration-sql';
+import { INITIAL_MIGRATION_SQL, MIGRATION_V2_SQL, MIGRATION_V3_SQL, planMigration } from './migration-sql';
 
 export type Queryable = {
   getFirstAsync<T>(source: string, ...params: readonly (string | number | null)[]): Promise<T | null>;
@@ -13,6 +13,7 @@ type VersionRow = {
 const MIGRATIONS: readonly { version: number; sql: string }[] = [
   { version: 1, sql: INITIAL_MIGRATION_SQL },
   { version: 2, sql: MIGRATION_V2_SQL },
+  { version: 3, sql: MIGRATION_V3_SQL },
 ];
 
 export async function migrate(db: Queryable): Promise<void> {

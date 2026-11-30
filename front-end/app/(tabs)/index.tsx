@@ -7,16 +7,22 @@ import {
   AppIcon,
   AppText,
   BrandMark,
+  ConsumeDialog,
   EmptyState,
   ErrorState,
   InventoryItemCard,
   ScreenContainer,
   Skeleton,
   iconSize,
+  useToast,
 } from '@/src/components';
 import { isDatabaseSupported } from '@/src/data/database';
+import type { Item } from '@/src/domain/item';
+import type { ConsumeItemInput } from '@/src/domain/schemas';
+import { errorMessage } from '@/src/inventory/format';
 import { countItemsByLocation, countUnassigned, recentItems } from '@/src/inventory/summary';
 import { useInventoryStore } from '@/src/state';
+import { hapticSuccess } from '@/src/theme/haptics';
 import { radius, spacing, useTheme } from '@/src/theme';
 
 const unavailable = 'Local inventory storage is not available in the browser.';
@@ -24,13 +30,18 @@ const unavailable = 'Local inventory storage is not available in the browser.';
 export default function HomeScreen() {
   const supported = isDatabaseSupported();
   const { colors } = useTheme();
+  const showToast = useToast();
   const items = useInventoryStore((state) => state.items);
   const locations = useInventoryStore((state) => state.locations);
   const categories = useInventoryStore((state) => state.categories);
   const status = useInventoryStore((state) => state.status);
   const error = useInventoryStore((state) => state.error);
   const refresh = useInventoryStore((state) => state.refresh);
+  const consumeItem = useInventoryStore((state) => state.consumeItem);
   const [refreshing, setRefreshing] = useState(false);
+  const [consumeTarget, setConsumeTarget] = useState<Item | null>(null);
+  const [consuming, setConsuming] = useState(false);
+  const [consumeError, setConsumeError] = useState<string | null>(null);
   const data = useMemo(
     () => ({
       itemCount: items.length,
@@ -70,6 +81,24 @@ export default function HomeScreen() {
       void load('load');
     }, [load]),
   );
+
+  async function handleConsume(input: ConsumeItemInput) {
+    if (!consumeTarget || consuming) {
+      return;
+    }
+    setConsuming(true);
+    setConsumeError(null);
+    try {
+      await consumeItem(consumeTarget.id, input);
+      await hapticSuccess();
+      setConsumeTarget(null);
+      showToast('Stock updated');
+    } catch (saveError) {
+      setConsumeError(errorMessage(saveError));
+    } finally {
+      setConsuming(false);
+    }
+  }
 
   if (!supported) {
     return (
@@ -157,6 +186,10 @@ export default function HomeScreen() {
                     item={item}
                     key={item.id}
                     locationName={item.locationId ? (data.locations.find((location) => location.id === item.locationId)?.name ?? null) : null}
+                    onConsume={() => {
+                      setConsumeError(null);
+                      setConsumeTarget(item);
+                    }}
                     onPress={() => router.push({ pathname: '/inventory/[id]', params: { id: item.id } })}
                   />
                 ))
@@ -170,6 +203,19 @@ export default function HomeScreen() {
             </View>
           ) : undefined
         }
+      />
+      <ConsumeDialog
+        busy={consuming}
+        error={consumeError}
+        item={consumeTarget}
+        onCancel={() => {
+          if (!consuming) {
+            setConsumeTarget(null);
+            setConsumeError(null);
+          }
+        }}
+        onConfirm={(input) => void handleConsume(input)}
+        visible={consumeTarget !== null}
       />
     </ScreenContainer>
   );

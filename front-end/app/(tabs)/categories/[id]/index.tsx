@@ -7,6 +7,7 @@ import {
   AppIcon,
   AppText,
   ConfirmDialog,
+  ConsumeDialog,
   EmptyState,
   ErrorState,
   InventoryItemCard,
@@ -19,6 +20,7 @@ import {
 import { isDatabaseSupported } from '@/src/data/database';
 import type { Category } from '@/src/domain/category';
 import type { Item } from '@/src/domain/item';
+import type { ConsumeItemInput } from '@/src/domain/schemas';
 import { errorMessage } from '@/src/inventory/format';
 import { useHideTabBar } from '@/src/navigation/useHideTabBar';
 import { useInventoryStore } from '@/src/state';
@@ -41,9 +43,13 @@ export default function CategoryDetailsScreen() {
   const refresh = useInventoryStore((state) => state.refresh);
   const getCategory = useInventoryStore((state) => state.getCategory);
   const searchItems = useInventoryStore((state) => state.searchItems);
+  const consumeItem = useInventoryStore((state) => state.consumeItem);
   const deleteCategory = useInventoryStore((state) => state.deleteCategory);
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [consumeTarget, setConsumeTarget] = useState<Item | null>(null);
+  const [consuming, setConsuming] = useState(false);
+  const [consumeError, setConsumeError] = useState<string | null>(null);
   const locationNames = useMemo(() => new Map(locations.map((location) => [location.id, location.name])), [locations]);
   useHideTabBar();
 
@@ -81,6 +87,25 @@ export default function CategoryDetailsScreen() {
   }, [categoryId, getCategory, refresh, searchItems, supported]);
 
   useFocusEffect(load);
+
+  async function handleConsume(input: ConsumeItemInput) {
+    if (!consumeTarget || consuming) {
+      return;
+    }
+    setConsuming(true);
+    setConsumeError(null);
+    try {
+      const result = await consumeItem(consumeTarget.id, input);
+      await hapticSuccess();
+      setItems((prev) => prev.map((entry) => (entry.id === result.item.id ? result.item : entry)));
+      setConsumeTarget(null);
+      showToast('Stock updated');
+    } catch (saveError) {
+      setConsumeError(errorMessage(saveError));
+    } finally {
+      setConsuming(false);
+    }
+  }
 
   async function remove() {
     if (!category || deleting) {
@@ -148,6 +173,10 @@ export default function CategoryDetailsScreen() {
             categoryName={category.name}
             item={item}
             locationName={item.locationId ? (locationNames.get(item.locationId) ?? null) : null}
+            onConsume={() => {
+              setConsumeError(null);
+              setConsumeTarget(item);
+            }}
             onPress={() => router.push({ pathname: '/inventory/[id]', params: { id: item.id } })}
           />
         )}
@@ -165,7 +194,12 @@ export default function CategoryDetailsScreen() {
               </AppText>
             ) : null}
             <AppButton
+              label="Add item"
+              onPress={() => router.push({ pathname: '/inventory/new', params: { categoryId: category.id } })}
+            />
+            <AppButton
               label="Rename"
+              variant="secondary"
               onPress={() => router.push({ pathname: '/categories/[id]/edit', params: { id: category.id } })}
             />
             <AppText variant="heading">Items</AppText>
@@ -184,6 +218,19 @@ export default function CategoryDetailsScreen() {
             </AppText>
           </Pressable>
         }
+      />
+      <ConsumeDialog
+        busy={consuming}
+        error={consumeError}
+        item={consumeTarget}
+        onCancel={() => {
+          if (!consuming) {
+            setConsumeTarget(null);
+            setConsumeError(null);
+          }
+        }}
+        onConfirm={(input) => void handleConsume(input)}
+        visible={consumeTarget !== null}
       />
       <ConfirmDialog
         busy={deleting}

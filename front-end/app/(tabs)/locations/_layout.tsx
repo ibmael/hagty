@@ -2,6 +2,10 @@ import { Stack } from 'expo-router';
 
 import { useTheme } from '@/src/theme';
 
+export const unstable_settings = {
+  initialRouteName: 'index',
+};
+
 export default function LocationsLayout() {
   const { colors } = useTheme();
   return (

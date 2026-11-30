@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { Item } from '@/src/domain/item';
 import { radius, spacing, useTheme } from '@/src/theme';
@@ -13,6 +13,7 @@ type InventoryItemCardProps = {
   locationName: string | null;
   categoryName?: string | null;
   onPress: () => void;
+  onConsume?: () => void;
 };
 
 export const InventoryItemCard = memo(function InventoryItemCard({
@@ -20,10 +21,12 @@ export const InventoryItemCard = memo(function InventoryItemCard({
   locationName,
   categoryName = null,
   onPress,
+  onConsume,
 }: InventoryItemCardProps) {
   const { colors } = useTheme();
   const place = locationName ?? 'Unassigned';
   const meta = categoryName ? `${place} · ${categoryName}` : place;
+  const canConsume = item.quantity > 0;
   return (
     <AnimatedPressable
       accessibilityRole="button"
@@ -41,9 +44,35 @@ export const InventoryItemCard = memo(function InventoryItemCard({
           {meta}
         </AppText>
       </View>
-      <AppText style={styles.quantity} variant="label">
-        {item.quantity} {item.unit}
-      </AppText>
+      <View style={styles.right}>
+        <AppText style={styles.quantity} variant="label">
+          {item.quantity} {item.unit}
+        </AppText>
+        {onConsume ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Consume ${item.name}`}
+            accessibilityState={{ disabled: !canConsume }}
+            disabled={!canConsume}
+            hitSlop={6}
+            onPress={(event) => {
+              event.stopPropagation();
+              onConsume();
+            }}
+            style={({ pressed }) => [
+              styles.consumeButton,
+              {
+                backgroundColor: colors.accentSurface,
+                borderColor: colors.border,
+                opacity: !canConsume ? 0.45 : pressed ? 0.75 : 1,
+              },
+            ]}>
+            <AppText color="primary" variant="caption">
+              Consume
+            </AppText>
+          </Pressable>
+        ) : null}
+      </View>
       <AppIcon name="caret" color={colors.muted} size={iconSize.sm} />
     </AnimatedPressable>
   );
@@ -68,8 +97,22 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: spacing.xs,
   },
+  right: {
+    alignItems: 'flex-end',
+    gap: spacing.xs,
+    flexShrink: 0,
+  },
   quantity: {
     flexShrink: 0,
     textAlign: 'right',
+  },
+  consumeButton: {
+    minHeight: 28,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    borderRadius: radius.sm,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

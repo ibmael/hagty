@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 
 import { EmptyState, ErrorState, InventoryForm, LoadingState, ScreenContainer, ScreenHeader, useToast } from '@/src/components';
@@ -14,6 +14,10 @@ const unavailable = 'Local inventory storage is not available in the browser.';
 export default function AddItemScreen() {
   const supported = isDatabaseSupported();
   const showToast = useToast();
+  const { locationId: paramLocationId, categoryId: paramCategoryId } = useLocalSearchParams<{
+    locationId?: string;
+    categoryId?: string;
+  }>();
   const locations = useInventoryStore((state) => state.locations);
   const categories = useInventoryStore((state) => state.categories);
   const status = useInventoryStore((state) => state.status);
@@ -23,6 +27,13 @@ export default function AddItemScreen() {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   useHideTabBar();
+
+  const rawLocationId = Array.isArray(paramLocationId) ? paramLocationId[0] : paramLocationId;
+  const rawCategoryId = Array.isArray(paramCategoryId) ? paramCategoryId[0] : paramCategoryId;
+  const initialLocationId =
+    rawLocationId && locations.some((location) => location.id === rawLocationId) ? rawLocationId : null;
+  const initialCategoryId =
+    rawCategoryId && categories.some((category) => category.id === rawCategoryId) ? rawCategoryId : null;
 
   const load = useCallback(() => {
     if (!supported) {
@@ -81,7 +92,14 @@ export default function AddItemScreen() {
     <ScreenContainer edges={['top', 'left', 'right', 'bottom']}>
       <ScreenHeader title="Add item" variant="nested" />
       <InventoryForm
-        initialValues={{ name: '', quantity: '', unit: '', locationId: null, categoryId: null }}
+        key={`${initialLocationId ?? 'none'}-${initialCategoryId ?? 'none'}`}
+        initialValues={{
+          name: '',
+          quantity: '',
+          unit: '',
+          locationId: initialLocationId,
+          categoryId: initialCategoryId,
+        }}
         locations={locations}
         categories={categories}
         submitLabel="Save item"

@@ -1,5 +1,5 @@
-import { useLayoutEffect } from 'react';
-import { useNavigation } from 'expo-router';
+import { useCallback } from 'react';
+import { useFocusEffect, useNavigation } from 'expo-router';
 
 type ParentNavigation = {
   getParent: () => ParentNavigation | undefined;
@@ -10,19 +10,22 @@ type ParentNavigation = {
 export function useHideTabBar() {
   const navigation = useNavigation() as unknown as ParentNavigation;
 
-  useLayoutEffect(() => {
-    let parent = navigation.getParent();
-    let tabs: ParentNavigation | undefined;
-    while (parent) {
-      if (parent.getState().type === 'tab') {
-        tabs = parent;
-        break;
+  useFocusEffect(
+    useCallback(() => {
+      let current: ParentNavigation | undefined = navigation.getParent();
+      let tabScreen: ParentNavigation | undefined;
+      while (current) {
+        const parent = current.getParent();
+        if (parent?.getState().type === 'tab') {
+          tabScreen = current;
+          break;
+        }
+        current = parent;
       }
-      parent = parent.getParent();
-    }
-    tabs?.setOptions({ tabBarStyle: { display: 'none' } });
-    return () => {
-      tabs?.setOptions({ tabBarStyle: undefined });
-    };
-  }, [navigation]);
+      tabScreen?.setOptions({ tabBarStyle: { display: 'none' } });
+      return () => {
+        tabScreen?.setOptions({ tabBarStyle: undefined });
+      };
+    }, [navigation]),
+  );
 }
