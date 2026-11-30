@@ -1,0 +1,196 @@
+/**
+ * Runs the real Hagty repository and service code against Node.js node:sqlite.
+ * It does not open hagty.db and does not execute expo-sqlite.
+ */
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+
+import { migrate, type Queryable } from '../src/data/migrate.ts';
+import { createItemRepository } from '../src/data/repositories/item-repository.ts';
+import { createLocationRepository } from '../src/data/repositories/location-repository.ts';
+import type { SqlBind, SqlClient } from '../src/data/sql-client.ts';
+import {
+  InvalidInputError,
+  InvalidLocationReferenceError,
+  ItemNotFoundError,
+  LocationNotFoundError,
+} from '../src/domain/errors.ts';
+import { createItemService } from '../src/services/item-service.ts';
+import { createLocationService } from '../src/services/location-service.ts';
+
+const createdAt = '2026-11-30T14:43:00.000Z';
+const updatedAt = '2026-11-30T15:10:00.000Z';
+
+function client(db: DatabaseSync): SqlClient & Queryable {
+  return {
+    async getFirstAsync<T>(source: string, ...params: SqlBind[]) {
+      const row = db.prepare(source).get(...params);
+      return (row as T | undefined) ?? null;
+    },
+    async getAllAsync<T>(source: string, ...params: SqlBind[]) {
+      return db.prepare(source).all(...params) as T[];
+    },
+    async runAsync(source: string, ...params: SqlBind[]) {
+      const result = db.prepare(source).run(...params);
+      return { changes: Number(result.changes) };
+    },
+    async execAsync(source: string) {
+      db.exec(source);
+    },
+    async withTransactionAsync(task: () => Promise<void>) {
+      db.exec('BEGIN');
+      try {
+        await task();
+        db.exec('COMMIT');
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+    },
+  };
+}
+
+function openDatabase(path = ':memory:'): DatabaseSync {
+  const db = new DatabaseSync(path);
+  db.exec('PRAGMA foreign_keys = ON');
+  return db;
+}
+
+async function setup(path?: string) {
+  const db = openDatabase(path);
+  const sql = client(db);
+  await migrate(sql);
+  const locations = createLocationRepository(sql);
+  const items = createItemRepository(sql);
+  const times = [createdAt, createdAt, createdAt, createdAt, createdAt, updatedAt];
+  let tick = 0;
+  const now = () => {
+    const value = times[tick] ?? updatedAt;
+    tick += 1;
+    return value;
+  };
+  let sequence = 0;
+  const createId = () => `550e8400-e29b-41d4-a716-${String(++sequence).padStart(12, '0')}`;
+  return {
+    db,
+    items: createItemService({ items, locations, createId, now }),
+    locations: createLocationService({ locations, createId, now }),
+    itemRepository: items,
+  };
+}
+
+const app = await setup();
+const pantry = await app.locations.createLocation({ name: '  Pantry  ' });
+const fridge = await app.locations.createLocation({ name: 'Fridge' });
+const duplicate = await app.locations.createLocation({ name: 'Pantry' });
+assert.equal(pantry.name, 'Pantry');
+assert.equal(duplicate.name, 'Pantry');
+assert.notEqual(pantry.id, duplicate.id);
+assert.equal(pantry.createdAt, createdAt);
+
+const rice = await app.items.createItem({ name: ' Rice ', quantity: 1.5, unit: ' kg ', locationId: pantry.id });
+const zero = await app.items.createItem({ name: 'Salt', quantity: 0, unit: 'g', locationId: null });
+assert.equal(rice.name, 'Rice');
+assert.equal(rice.unit, 'kg');
+assert.equal(rice.quantity, 1.5);
+assert.equal(rice.createdAt, createdAt);
+assert.equal(rice.updatedAt, createdAt);
+assert.equal(zero.locationId, null);
+
+const listed = await app.items.listItems();
+assert.deepEqual(listed.map((item) => item.name), ['Rice', 'Salt']);
+assert.deepEqual((await app.itemRepository.findAll()).map((item) => item.id), listed.map((item) => item.id));
+
+const renamed = await app.locations.updateLocation(pantry.id, { name: '  Main pantry ' });
+assert.equal(renamed.id, pantry.id);
+assert.equal(renamed.createdAt, pantry.createdAt);
+assert.equal(renamed.name, 'Main pantry');
+
+const changed = await app.items.updateItem(rice.id, { quantity: 2, locationId: fridge.id });
+assert.equal(changed.createdAt, rice.createdAt);
+assert.equal(changed.updatedAt, updatedAt);
+assert.equal(changed.locationId, fridge.id);
+assert.equal(changed.name, 'Rice');
+
+const percent = await app.items.createItem({ name: '100%', quantity: 1, unit: 'bag', locationId: null });
+const other = await app.items.createItem({ name: '100X', quantity: 1, unit: 'bag', locationId: null });
+const found = await app.items.searchItems({ search: '  rice  ' });
+assert.deepEqual(found.map((item) => item.id), [rice.id]);
+const unassigned = await app.items.searchItems({ locationId: null });
+assert.deepEqual(
+  unassigned.map((item) => item.name),
+  ['Salt', '100%', '100X'],
+);
+const inFridge = await app.items.searchItems({ search: '', locationId: fridge.id });
+assert.deepEqual(inFridge.map((item) => item.id), [rice.id]);
+const literalPercent = await app.items.searchItems({ search: '100%' });
+assert.deepEqual(literalPercent.map((item) => item.id), [percent.id]);
+assert.equal(other.name, '100X');
+
+await app.locations.deleteLocation(fridge.id);
+const kept = await app.items.getItem(rice.id);
+assert.equal(kept.locationId, null);
+assert.equal(await app.locations.listLocations().then((rows) => rows.some((row) => row.id === fridge.id)), false);
+
+await app.items.deleteItem(zero.id);
+await assert.rejects(app.items.getItem(zero.id), ItemNotFoundError);
+await assert.rejects(app.items.deleteItem(zero.id), ItemNotFoundError);
+await assert.rejects(app.items.updateItem(zero.id, { quantity: 1 }), ItemNotFoundError);
+await assert.rejects(app.locations.deleteLocation(fridge.id), LocationNotFoundError);
+await assert.rejects(app.locations.updateLocation(fridge.id, { name: 'Again' }), LocationNotFoundError);
+
+await assert.rejects(app.items.createItem({ name: 'Bad', quantity: -1, unit: 'kg' }), InvalidInputError);
+await assert.rejects(app.items.createItem({ name: 'Bad', quantity: Number.NaN, unit: 'kg' }), InvalidInputError);
+await assert.rejects(
+  app.items.createItem({ name: 'Bad', quantity: Number.POSITIVE_INFINITY, unit: 'kg' }),
+  InvalidInputError,
+);
+await assert.rejects(app.items.createItem({ name: '   ', quantity: 1, unit: 'kg' }), InvalidInputError);
+await assert.rejects(app.items.createItem({ name: 'Ok', quantity: 1, unit: '   ' }), InvalidInputError);
+await assert.rejects(app.items.updateItem(rice.id, {}), InvalidInputError);
+await assert.rejects(app.locations.createLocation({ name: '' }), InvalidInputError);
+await assert.rejects(app.locations.updateLocation(pantry.id, {}), InvalidInputError);
+await assert.rejects(
+  app.items.createItem({
+    name: 'Missing',
+    quantity: 1,
+    unit: 'kg',
+    locationId: '550e8400-e29b-41d4-a716-446655440099',
+  }),
+  InvalidLocationReferenceError,
+);
+await assert.rejects(app.items.getItem('not-a-uuid'), InvalidInputError);
+
+const unchangedId = (await app.items.getItem(rice.id)).id;
+const ignored = await app.items.updateItem(rice.id, { name: 'Brown rice', id: fridge.id, createdAt: updatedAt });
+assert.equal(ignored.id, unchangedId);
+assert.equal(ignored.createdAt, rice.createdAt);
+assert.equal(ignored.name, 'Brown rice');
+
+const directory = mkdtempSync(join(tmpdir(), 'hagty-inventory-'));
+const databasePath = join(directory, 'isolated.db');
+try {
+  const first = await setup(databasePath);
+  const saved = await first.locations.createLocation({ name: 'Shed' });
+  await first.items.createItem({ name: 'Tape', quantity: 3, unit: 'roll', locationId: saved.id });
+  first.db.close();
+
+  const secondDb = openDatabase(databasePath);
+  const secondSql = client(secondDb);
+  const secondLocations = createLocationRepository(secondSql);
+  const secondItems = createItemRepository(secondSql);
+  const reloaded = await secondItems.findAll();
+  assert.equal(reloaded.length, 1);
+  assert.equal(reloaded[0]?.name, 'Tape');
+  assert.equal(reloaded[0]?.locationId, saved.id);
+  assert.equal((await secondLocations.findById(saved.id))?.name, 'Shed');
+  secondDb.close();
+} finally {
+  rmSync(directory, { recursive: true, force: true });
+}
+
+app.db.close();
+console.log('Repository and service checks passed against Node SQLite. expo-sqlite was not executed.');

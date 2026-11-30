@@ -14,7 +14,7 @@ UI (screens, components)
 - UI renders and collects input. It does not talk to SQLite.
 - Business logic validates with Zod and updates Zustand.
 - Repositories own SQL and map rows to domain types.
-- The Phase 2 schema and repositories are implemented. See `docs/DATABASE.md`.
+- The Phase 2 schema and Phase 3.1 inventory services are implemented. Screens are not. See `docs/DATABASE.md`.
 - ASP.NET Core is out of scope until Phase 6. No sync client before then.
 
 ## Frontend (`front-end/`)
@@ -26,7 +26,8 @@ front-end/
   app/                 Expo Router screens
   src/components/      presentational UI
   src/theme/           design tokens
-  src/domain/          location and item models, Zod schemas
+  src/domain/          location and item models, Zod schemas, errors
+  src/services/        inventory and location use cases
   src/data/            sqlite connection, migrations, repositories
   src/state/           Zustand stores (Phase 4)
 ```

@@ -34,6 +34,6 @@ Premium dark-mode personal inventory app. Local-first on the device. Cloud sync 
 
 ## Status
 
-Phase 2 SQLite foundation is implemented in `front-end/`. Inventory screens are not.
+Phase 2 SQLite and Phase 3.1 inventory services are implemented in `front-end/`. Inventory screens are not.
 
 See `docs/ROADMAP.md`, `docs/ARCHITECTURE.md`, and `docs/DATABASE.md`.

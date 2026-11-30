@@ -1,9 +1,13 @@
-import type { SQLiteDatabase } from 'expo-sqlite';
+import { ZodError } from 'zod';
 
-import type { Item } from '@/src/domain/item';
-import { itemSchema, uuidSchema } from '@/src/domain/schemas';
+import { InvalidInputError } from '../../domain/errors';
+import type { Item } from '../../domain/item';
+import { itemSchema, uuidSchema, type ItemSearch } from '../../domain/schemas';
+import { DatabaseError } from '../errors';
+import type { SqlClient } from '../sql-client';
 
-import { initializeDatabase } from '../database';
+const itemColumns = 'id, name, quantity, unit, location_id, created_at, updated_at';
+const itemOrder = 'ORDER BY created_at ASC, id ASC';
 
 type ItemRow = {
   id: string;
@@ -16,12 +20,24 @@ type ItemRow = {
 };
 
 export type ItemRepository = {
+  create(item: Item): Promise<Item>;
   findById(id: string): Promise<Item | null>;
   findAll(): Promise<Item[]>;
+  update(item: Item): Promise<Item | null>;
+  delete(id: string): Promise<boolean>;
+  search(query: ItemSearch): Promise<Item[]>;
 };
 
+function requireUuid(id: string): string {
+  const parsed = uuidSchema.safeParse(id);
+  if (!parsed.success) {
+    throw new InvalidInputError('Enter a valid identifier.', { cause: parsed.error });
+  }
+  return parsed.data;
+}
+
 function mapItem(row: ItemRow): Item {
-  return itemSchema.parse({
+  const parsed = itemSchema.safeParse({
     id: row.id,
     name: row.name,
     quantity: row.quantity,
@@ -30,31 +46,130 @@ function mapItem(row: ItemRow): Item {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   });
+  if (!parsed.success) {
+    throw new DatabaseError('Stored item data is invalid.', { cause: parsed.error });
+  }
+  return parsed.data;
 }
 
-export function createItemRepository(db: SQLiteDatabase): ItemRepository {
+function normalizeSearch(search: string | undefined): string | null {
+  if (search === undefined) {
+    return null;
+  }
+  const trimmed = search.trim();
+  return trimmed.length === 0 ? null : trimmed;
+}
+
+function likePattern(search: string): string {
+  const escaped = search.toLowerCase().replace(/[\\%_]/g, (character) => `\\${character}`);
+  return `%${escaped}%`;
+}
+
+async function guard<T>(message: string, action: () => Promise<T>): Promise<T> {
+  try {
+    return await action();
+  } catch (error) {
+    if (error instanceof InvalidInputError || error instanceof DatabaseError) {
+      throw error;
+    }
+    if (error instanceof ZodError) {
+      throw new InvalidInputError('Enter a valid item.', { cause: error });
+    }
+    throw new DatabaseError(message, { cause: error });
+  }
+}
+
+export function createItemRepository(db: SqlClient): ItemRepository {
   return {
-    async findById(id) {
-      const itemId = uuidSchema.parse(id);
-      const row = await db.getFirstAsync<ItemRow>(
-        `SELECT id, name, quantity, unit, location_id, created_at, updated_at
-         FROM items
-         WHERE id = ?`,
-        itemId,
-      );
-      return row ? mapItem(row) : null;
+    async create(item) {
+      return guard('Could not save the item.', async () => {
+        const parsed = itemSchema.parse(item);
+        await db.runAsync(
+          `INSERT INTO items (${itemColumns}) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          parsed.id,
+          parsed.name,
+          parsed.quantity,
+          parsed.unit,
+          parsed.locationId,
+          parsed.createdAt,
+          parsed.updatedAt,
+        );
+        const stored = await findRow(db, parsed.id);
+        if (!stored) {
+          throw new DatabaseError('Could not read the item after saving it.');
+        }
+        return stored;
+      });
     },
-    async findAll() {
-      const rows = await db.getAllAsync<ItemRow>(
-        `SELECT id, name, quantity, unit, location_id, created_at, updated_at
-         FROM items
-         ORDER BY created_at ASC, id ASC`,
-      );
-      return rows.map(mapItem);
+    findById(id) {
+      return guard('Could not read the item.', () => findRow(db, requireUuid(id)));
+    },
+    findAll() {
+      return guard('Could not list items.', async () => {
+        const rows = await db.getAllAsync<ItemRow>(`SELECT ${itemColumns} FROM items ${itemOrder}`);
+        return rows.map(mapItem);
+      });
+    },
+    async update(item) {
+      return guard('Could not update the item.', async () => {
+        const parsed = itemSchema.parse(item);
+        const result = await db.runAsync(
+          `UPDATE items
+           SET name = ?, quantity = ?, unit = ?, location_id = ?, updated_at = ?
+           WHERE id = ?`,
+          parsed.name,
+          parsed.quantity,
+          parsed.unit,
+          parsed.locationId,
+          parsed.updatedAt,
+          parsed.id,
+        );
+        if (result.changes === 0) {
+          return null;
+        }
+        return findRow(db, parsed.id);
+      });
+    },
+    async delete(id) {
+      const itemId = requireUuid(id);
+      return guard('Could not delete the item.', async () => {
+        const result = await db.runAsync('DELETE FROM items WHERE id = ?', itemId);
+        return result.changes > 0;
+      });
+    },
+    search(query) {
+      const text = normalizeSearch(query.search);
+      const pattern = text === null ? null : likePattern(text);
+      const anyLocation = query.locationId === undefined ? 1 : 0;
+      const unassigned = query.locationId === null ? 1 : 0;
+      const assigned = typeof query.locationId === 'string' ? 1 : 0;
+      const locationId = typeof query.locationId === 'string' ? requireUuid(query.locationId) : null;
+
+      return guard('Could not search items.', async () => {
+        const rows = await db.getAllAsync<ItemRow>(
+          `SELECT ${itemColumns}
+           FROM items
+           WHERE (? IS NULL OR lower(name) LIKE ? ESCAPE '\\')
+             AND (
+               ? = 1
+               OR (? = 1 AND location_id IS NULL)
+               OR (? = 1 AND location_id = ?)
+             )
+           ${itemOrder}`,
+          pattern,
+          pattern,
+          anyLocation,
+          unassigned,
+          assigned,
+          locationId,
+        );
+        return rows.map(mapItem);
+      });
     },
   };
 }
 
-export async function getItemRepository(): Promise<ItemRepository> {
-  return createItemRepository(await initializeDatabase());
+async function findRow(db: SqlClient, id: string): Promise<Item | null> {
+  const row = await db.getFirstAsync<ItemRow>(`SELECT ${itemColumns} FROM items WHERE id = ?`, id);
+  return row ? mapItem(row) : null;
 }

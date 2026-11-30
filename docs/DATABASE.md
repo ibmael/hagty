@@ -156,7 +156,7 @@ Adding a future migration:
 
 Web `expo-sqlite` needs Metro WASM support and COOP/COEP headers. Those headers are not configured. The web app does not open SQLite and does not substitute an in-memory database. Android and iOS are the supported database targets.
 
-On-device Expo SQLite startup has not been executed in this environment. Schema behavior was checked with Node.js `node:sqlite` against in-memory databases only.
+On-device Expo SQLite startup has not been executed in this environment. Schema checks and the Phase 3.1 repository and service checks run on Node.js `node:sqlite` against isolated databases, not `hagty.db`.
 
 ## Repositories
 
@@ -168,17 +168,22 @@ Repositories:
 - Map `snake_case` columns to `camelCase` fields.
 - Use parameterized statements.
 - Let foreign keys and checks fail visibly.
-- Set `created_at` on insert. Set `updated_at` on item insert and item update.
+- Set `created_at` on insert. Item updates change `updated_at` and leave `created_at` unchanged.
 - Use a transaction when one operation writes more than one statement.
 
-Implemented reads:
+`LocationRepository`: `create`, `findById`, `findAll`, `update`, `delete`.
 
-- `LocationRepository.findById(id)` and `findAll()`
-- `ItemRepository.findById(id)` and `findAll()`
+`ItemRepository`: `create`, `findById`, `findAll`, `update`, `delete`, `search`.
 
-Both validate inputs and mapped rows with Zod. Lists are ordered by `created_at`, then `id`. Writes, rename, delete, and list-by-location are Phase 3. Zustand is Phase 4.
+`delete` on a location removes only that location. SQLite `ON DELETE SET NULL` clears `items.location_id`. The repository does not delete those items.
 
-`createId()` in `front-end/src/domain/id.ts` returns `expo-crypto` `randomUUID()`. Repositories do not insert rows yet.
+Lists and search use `ORDER BY created_at ASC, id ASC`. Search matches a trimmed item name with `LIKE`, and `%`, `_`, and `\` are literal. Blank search text applies no name filter. `locationId: null` returns items with no location. An omitted `locationId` does not filter by location.
+
+Services in `front-end/src/services/` validate input, create ids and UTC timestamps, and call repositories. Missing items and locations throw `ItemNotFoundError` or `LocationNotFoundError`. A missing location reference throws `InvalidLocationReferenceError`. Invalid input throws `InvalidInputError`. SQLite failures throw `DatabaseError` with a short message and the original error as `cause`.
+
+Phase 3.1 stops at this data and service layer. Screens are not implemented. Zustand is Phase 4.
+
+`createId()` in `front-end/src/domain/id.ts` returns `expo-crypto` `randomUUID()`.
 
 ## Domain models
 
@@ -222,6 +227,13 @@ front-end/src/domain/
   item.ts
   schemas.ts
   id.ts
+  errors.ts
+  time.ts
+front-end/src/services/
+  item-service.ts
+  location-service.ts
+  input.ts
+  runtime.ts
 front-end/src/data/
   database.ts
   migrate.ts
