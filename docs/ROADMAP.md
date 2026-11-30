@@ -6,7 +6,7 @@ One phase at a time. Do not start the next phase without approval.
 | --- | --- | --- |
 | 0 | Docs, Cursor rules, gitignore | Current |
 | 1 | Expo app shell, TypeScript strict, Expo Router, theme tokens | Not started |
-| 2 | SQLite schema, repositories, Zod models | Schema documented in `docs/DATABASE.md`. Implementation not started. |
+| 2 | SQLite schema, repositories, Zod models | Implemented. On-device Expo SQLite verification is still pending. |
 | 3 | Inventory CRUD screens (items, quantities, locations) | Not started |
 | 4 | Zustand stores wired to repositories | Not started |
 | 5 | Search, filters, empty states, polish | Not started |

@@ -33,7 +33,8 @@
           "resizeMode": "contain",
           "backgroundColor": "#101412"
         }
-      ]
+      ],
+      "expo-sqlite"
     ],
     "experiments": {
       "typedRoutes": true

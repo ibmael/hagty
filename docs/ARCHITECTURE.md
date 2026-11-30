@@ -14,12 +14,12 @@ UI (screens, components)
 - UI renders and collects input. It does not talk to SQLite.
 - Business logic validates with Zod and updates Zustand.
 - Repositories own SQL and map rows to domain types.
-- The Phase 2 schema is specified in `docs/DATABASE.md`. It is not implemented yet.
+- The Phase 2 schema and repositories are implemented. See `docs/DATABASE.md`.
 - ASP.NET Core is out of scope until Phase 6. No sync client before then.
 
 ## Frontend (`front-end/`)
 
-Current app layout, plus the Phase 2 folders from `docs/DATABASE.md` (not created yet):
+Current app layout. Zustand remains Phase 4:
 
 ```
 front-end/

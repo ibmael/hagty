@@ -1,6 +1,6 @@
 # Database
 
-Phase 2 design for Hagty’s offline database. This document is the schema source of truth. SQLite is not implemented yet.
+Phase 2 SQLite foundation for Hagty. The schema below is implemented in `front-end/src/data/`.
 
 The phone is the source of truth. There is no sync, account, or consumption history in this schema.
 
@@ -18,10 +18,9 @@ The phone is the source of truth. There is no sync, account, or consumption hist
 | --- | --- |
 | Engine | SQLite through `expo-sqlite` |
 | File name | `hagty.db` |
-| Location | `expo-sqlite` default database directory on the device |
-| Git | The database file is runtime state. It is not created or committed by this design. |
-
-`hagty.db` is the proposed file name for Phase 2.2.
+| Location | `expo-sqlite` default database directory on Android and iOS |
+| Packages | `expo-sqlite` ~58.0.18, `expo-crypto` ~58.0.9, `zod` 4.6.7 |
+| Git | The database file is runtime state. It is not committed. |
 
 ## Schema version 1
 
@@ -140,19 +139,24 @@ Adding a future migration:
 
 ## Initialization
 
-Phase 2.2 owns this flow. It is not implemented.
+`initializeDatabase()` in `front-end/src/data/database.ts`:
 
-1. Open `hagty.db` once and reuse that connection.
-2. If initialization is already running, wait for the same promise.
-3. Enable foreign keys.
-4. Enable WAL when the connection accepts it.
-5. Read `user_version` and run pending migrations.
-6. Expose repositories only after initialization resolves.
-7. If initialization throws, surface the error. Do not continue with an unready database.
+1. On web, reject. The browser shell stays available and does not open a database.
+2. On Android and iOS, open `hagty.db` once and reuse that connection.
+3. If initialization is already running, wait for the same promise.
+4. Set `PRAGMA foreign_keys = ON` and fail if it is not enabled.
+5. Set `PRAGMA journal_mode = WAL` when the connection accepts it. If WAL fails, keep the file database.
+6. Run `migrate()`.
+7. If any step throws, close that connection without deleting `hagty.db`, clear the in-flight promise, and allow retry.
+8. `getLocationRepository()` and `getItemRepository()` call `initializeDatabase()` before returning a repository.
 
-On Android and iOS, `expo-sqlite` stores the file in its default database directory.
+`DatabaseGate` shows a dark loading state, a dark error state with Retry, and then the existing navigation. On web it shows a warning and still renders the Home screen.
 
-On web, Expo SDK 58 `expo-sqlite` uses a WebAssembly build. It needs a Metro config that serves `.wasm`, plus `Cross-Origin-Embedder-Policy` and `Cross-Origin-Opener-Policy` so `SharedArrayBuffer` is available. Phase 2.2 must confirm that path. It must not replace a failed web open with an in-memory database.
+## Platform limitation
+
+Web `expo-sqlite` needs Metro WASM support and COOP/COEP headers. Those headers are not configured. The web app does not open SQLite and does not substitute an in-memory database. Android and iOS are the supported database targets.
+
+On-device Expo SQLite startup has not been executed in this environment. Schema behavior was checked with Node.js `node:sqlite` against in-memory databases only.
 
 ## Repositories
 
@@ -167,15 +171,18 @@ Repositories:
 - Set `created_at` on insert. Set `updated_at` on item insert and item update.
 - Use a transaction when one operation writes more than one statement.
 
-`LocationRepository` is responsible for creating, reading, renaming, listing, and deleting locations.
+Implemented reads:
 
-`ItemRepository` is responsible for creating, reading, listing, updating, and deleting items, including list-by-location.
+- `LocationRepository.findById(id)` and `findAll()`
+- `ItemRepository.findById(id)` and `findAll()`
 
-Business rules beyond these constraints, including inventory screens, belong to later phases. Zustand is Phase 4.
+Both validate inputs and mapped rows with Zod. Lists are ordered by `created_at`, then `id`. Writes, rename, delete, and list-by-location are Phase 3. Zustand is Phase 4.
+
+`createId()` in `front-end/src/domain/id.ts` returns `expo-crypto` `randomUUID()`. Repositories do not insert rows yet.
 
 ## Domain models
 
-Proposed types for `front-end/src/domain/`. These files are not created yet.
+Types in `front-end/src/domain/` are inferred from the Zod schemas in `schemas.ts`.
 
 ```ts
 export type Location = {
@@ -197,7 +204,7 @@ export type Item = {
 
 Persistence rows keep the column names: `location_id`, `created_at`, `updated_at`.
 
-Zod is the planned validator at the domain boundary. It is not installed. Phase 2.2 should add it and validate:
+Zod validates:
 
 - UUID strings for ids.
 - Non-empty trimmed `name` and `unit`.
@@ -207,21 +214,25 @@ Zod is the planned validator at the domain boundary. It is not installed. Phase 
 
 ## Folder structure
 
-Existing UI and theme folders stay as they are. Phase 2.2 adds:
+Implemented layout:
 
 ```
 front-end/src/domain/
   location.ts
   item.ts
   schemas.ts
+  id.ts
 front-end/src/data/
   database.ts
   migrate.ts
+  migration-sql.ts
+  errors.ts
   repositories/location-repository.ts
   repositories/item-repository.ts
+front-end/src/components/DatabaseGate.tsx
 ```
 
-`database.ts` opens the connection and applies pragmas. `migrate.ts` runs versioned SQL. Repositories are the only callers of SQL.
+`database.ts` opens the connection and applies pragmas. `migrate.ts` runs versioned SQL. Repositories are the only callers of table SQL. `front-end/scripts/verify-database.ts` checks that SQL with Node.js `node:sqlite`.
 
 ## Out of scope
 

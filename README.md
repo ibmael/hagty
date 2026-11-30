@@ -8,7 +8,7 @@ Premium dark-mode personal inventory app. Local-first on the device. Cloud sync 
 | --- | --- |
 | `front-end/` | Expo, React Native, TypeScript, Expo Router |
 | `back-end/` | ASP.NET Core Web API (Phase 6 only) |
-| `docs/` | Roadmap and architecture |
+| `docs/` | Roadmap, architecture, and database |
 
 ## Stack
 
@@ -34,6 +34,6 @@ Premium dark-mode personal inventory app. Local-first on the device. Cloud sync 
 
 ## Status
 
-Scaffold docs only. No application code yet.
+Phase 2 SQLite foundation is implemented in `front-end/`. Inventory screens are not.
 
-See `docs/ROADMAP.md` and `docs/ARCHITECTURE.md`.
+See `docs/ROADMAP.md`, `docs/ARCHITECTURE.md`, and `docs/DATABASE.md`.
