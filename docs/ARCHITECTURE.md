@@ -1,6 +1,6 @@
 # Architecture
 
-Local-first. The phone is the source of truth until Phase 6 is approved.
+Offline-first home management for one person. SQLite on the phone is the source of truth. Authentication, accounts, and cloud sync are paused.
 
 ## Layers
 
@@ -15,7 +15,7 @@ UI (screens, components)
 - Business logic validates with Zod and updates Zustand.
 - Repositories own SQL and map rows to domain types.
 - The Phase 2 schema, Phase 3.1 services, Phase 3.2 item screens, and Phase 3.3 location screens and home dashboard are implemented. See `docs/DATABASE.md` and `docs/DESIGN.md`.
-- ASP.NET Core is out of scope until Phase 6. No sync client before then.
+- Phase 6 is paused. The app does not call the API and has no sync client.
 
 ## Frontend (`front-end/`)
 
@@ -55,4 +55,4 @@ Theme, type, icons, motion, and splash behavior are documented in `docs/DESIGN.m
 
 ## Backend (`back-end/`)
 
-Empty until Phase 6. ASP.NET Core Web API only, and only after explicit approval.
+Phase 6 is paused. The existing authentication API remains in `back-end/` and is documented in `docs/BACKEND.md`. Do not extend it unless Phase 6 is resumed. The Expo app uses SQLite only.

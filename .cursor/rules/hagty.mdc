@@ -1,11 +1,11 @@
 ---
-description: Permanent Hagty project rules for local-first inventory app
+description: Permanent Hagty project rules for the offline-first home app
 alwaysApply: true
 ---
 
 # Hagty
 
-Premium dark-mode personal inventory app. Local-first.
+Personal, offline-first home management app for a single user.
 
 ## Stack
 
@@ -13,17 +13,13 @@ Premium dark-mode personal inventory app. Local-first.
 - Local database: expo-sqlite.
 - State: Zustand.
 - Validation: Zod.
-- Backend: ASP.NET Core Web API in `back-end/`, Phase 6 only.
+- Backend: existing ASP.NET Core code in `back-end/` is paused with Phase 6. Do not extend it.
 
-## Design tokens
+## Interface
 
-Use the semantic theme in `front-end/src/theme`. Do not hardcode screen colors.
+Support system, light, and dark themes. Support Arabic and English text. Keep screens accessible and responsive.
 
-Light: background `#F7F8F6`, surface `#FFFFFF`, card `#FFFFFF`, primary `#168A60`, accent `#E4F3EB`, text `#171C19`, muted `#737D76`, border `#E5E9E6`, danger `#C94040`.
-
-Dark: background `#101412`, surface `#191F1C`, card `#222B26`, primary `#36C98F`, accent `#203B30`, text `#F4F7F5`, muted `#929D96`, border `#303A34`, danger `#F07171`.
-
-Support system, light, and dark. Manrope for Latin text, Cairo for Arabic. Phosphor icons only.
+Use the semantic theme in `front-end/src/theme` for screen colors. The current colors, typography, icons, branding, layouts, components, navigation, and animations are a replaceable baseline. An explicitly approved UI redesign may replace that visual identity.
 
 ## Architecture
 
@@ -32,12 +28,12 @@ Support system, light, and dark. Manrope for Latin text, Cairo for Arabic. Phosp
 - Repositories own data access.
 - Zod validates inputs and boundaries.
 - TypeScript strict mode.
-- No unnecessary dependencies.
+- No unnecessary dependencies. A UI dependency is allowed when an approved redesign asks for it.
 
 ## Phases
 
 - Implement one phase at a time.
 - Never start a future phase without explicit approval.
-- Do not implement the backend before Phase 6 approval.
+- Phase 6 authentication, accounts, backend, and cloud sync are paused. Keep the existing `back-end/` code. Do not resume that work unless Phase 6 is explicitly resumed.
 - Inspect existing files before editing. Do not overwrite without inspection.
 - Keep implementation summaries concise.
