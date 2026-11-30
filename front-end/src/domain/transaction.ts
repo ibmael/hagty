@@ -5,4 +5,4 @@ import type { inventoryTransactionSchema, transactionTypeSchema } from './schema
 export type TransactionType = z.infer<typeof transactionTypeSchema>;
 export type InventoryTransaction = z.infer<typeof inventoryTransactionSchema>;
 
-export type { ConsumeItemInput } from './schemas';
+export type { ConsumeItemInput, RestockItemInput } from './schemas';

@@ -1,7 +1,3 @@
-/**
- * Runs the real Hagty repository and service code against Node.js node:sqlite.
- * It does not open hagty.db and does not execute expo-sqlite.
- */
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -29,6 +25,7 @@ import { createCategoryService } from '../src/services/category-service.ts';
 import { createConsumptionService } from '../src/services/consumption-service.ts';
 import { createItemService } from '../src/services/item-service.ts';
 import { createLocationService } from '../src/services/location-service.ts';
+import { createRestockService } from '../src/services/restock-service.ts';
 
 assert.equal(parseQuantityInput('0'), 0);
 assert.equal(parseQuantityInput('1.5'), 1.5);
@@ -98,6 +95,7 @@ async function setup(path?: string) {
     locations: createLocationService({ locations, createId, now }),
     categories: createCategoryService({ categories, createId, now }),
     consumption: createConsumptionService({ transactions, createId, now }),
+    restock: createRestockService({ transactions, createId, now }),
     itemRepository: items,
     transactionRepository: transactions,
   };
@@ -319,6 +317,43 @@ await assert.rejects(
 );
 assert.equal((await app.items.getItem(oats.id)).quantity, 2);
 assert.equal((await app.transactionRepository.findByItemId(oats.id)).length, 0);
+
+// Restock: validation, decimal quantities, notes, state sync, transaction records, and atomic rollback.
+const flour = await app.items.createItem({ name: 'Flour', quantity: 0.5, unit: 'kg', locationId: null, categoryId: null });
+const firstRestock = await app.restock.restockItem(flour.id, { quantity: 1.5, note: '  Weekly shop  ' });
+assert.equal(firstRestock.item.quantity, 2);
+assert.equal(firstRestock.transaction.transactionType, 'restock');
+assert.equal(firstRestock.transaction.quantityChange, 1.5);
+assert.equal(firstRestock.transaction.previousQuantity, 0.5);
+assert.equal(firstRestock.transaction.resultingQuantity, 2);
+assert.equal(firstRestock.transaction.note, 'Weekly shop');
+
+const secondRestock = await app.restock.restockItem(flour.id, { quantity: 0.25, note: '   ' });
+assert.equal(secondRestock.item.quantity, 2.25);
+assert.equal(secondRestock.transaction.note, null);
+assert.equal((await app.transactionRepository.findByItemId(flour.id)).length, 2);
+
+// Restock validation rejects zero, negative, NaN, and non-finite.
+await assert.rejects(app.restock.restockItem(flour.id, { quantity: 0 }), InvalidInputError);
+await assert.rejects(app.restock.restockItem(flour.id, { quantity: -1 }), InvalidInputError);
+await assert.rejects(app.restock.restockItem(flour.id, { quantity: Number.NaN }), InvalidInputError);
+await assert.rejects(app.restock.restockItem(flour.id, { quantity: Number.POSITIVE_INFINITY }), InvalidInputError);
+
+// Restock of a non-existent item throws ItemNotFoundError.
+await assert.rejects(app.restock.restockItem('550e8400-e29b-41d4-a716-446655440099', { quantity: 1 }), ItemNotFoundError);
+
+// Atomic rollback: duplicate transaction ID causes restock to roll back — quantity unchanged.
+await assert.rejects(
+  app.transactionRepository.recordRestock({
+    transactionId: firstRestock.transaction.id, // duplicate primary key forces SQLite failure after UPDATE items
+    itemId: flour.id,
+    quantity: 5,
+    note: null,
+    timestamp: updatedAt,
+  }),
+);
+assert.equal((await app.items.getItem(flour.id)).quantity, 2.25);
+assert.equal((await app.transactionRepository.findByItemId(flour.id)).length, 2);
 
 app.db.close();
 console.log('Repository and service checks passed against Node SQLite. expo-sqlite was not executed.');

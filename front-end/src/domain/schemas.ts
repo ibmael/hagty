@@ -107,6 +107,11 @@ export const consumeItemInputSchema = z.object({
   note: optionalNoteSchema,
 });
 
+export const restockItemInputSchema = z.object({
+  quantity: positiveQuantitySchema,
+  note: optionalNoteSchema,
+});
+
 export type CreateItemInput = z.infer<typeof createItemInputSchema>;
 export type UpdateItemInput = z.infer<typeof updateItemInputSchema>;
 export type CreateLocationInput = z.infer<typeof createLocationInputSchema>;
@@ -115,3 +120,4 @@ export type CreateCategoryInput = z.infer<typeof createCategoryInputSchema>;
 export type UpdateCategoryInput = z.infer<typeof updateCategoryInputSchema>;
 export type ItemSearch = z.infer<typeof itemSearchSchema>;
 export type ConsumeItemInput = z.infer<typeof consumeItemInputSchema>;
+export type RestockItemInput = z.infer<typeof restockItemInputSchema>;

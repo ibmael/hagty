@@ -47,14 +47,27 @@ export type RecordConsumptionParams = {
   timestamp: string;
 };
 
+export type RecordRestockParams = {
+  transactionId: string;
+  itemId: string;
+  quantity: number;
+  note: string | null;
+  timestamp: string;
+};
+
 export type TransactionRepository = {
   recordConsumption(params: RecordConsumptionParams): Promise<{ item: Item; transaction: InventoryTransaction }>;
+  recordRestock(params: RecordRestockParams): Promise<{ item: Item; transaction: InventoryTransaction }>;
   findByItemId(itemId: string): Promise<InventoryTransaction[]>;
 };
 
 export function subtractQuantity(current: number, delta: number): number {
   const result = Math.round((current - delta) * 1e9) / 1e9;
   return result === 0 ? 0 : result;
+}
+
+export function addQuantity(current: number, delta: number): number {
+  return Math.round((current + delta) * 1e9) / 1e9;
 }
 
 function requireUuid(id: string): string {
@@ -186,6 +199,72 @@ export function createTransactionRepository(db: SqlClient): TransactionRepositor
 
         if (!result) {
           throw new DatabaseError('Could not record consumption.');
+        }
+        return result;
+      });
+    },
+    recordRestock(params) {
+      return guard('Could not record restock.', async () => {
+        const transactionId = requireUuid(params.transactionId);
+        const itemId = requireUuid(params.itemId);
+        const quantity = positiveQuantitySchema.parse(params.quantity);
+        const timestamp = utcTimestampSchema.parse(params.timestamp);
+        const note = params.note === null ? null : params.note.trim() || null;
+
+        let result: { item: Item; transaction: InventoryTransaction } | null = null;
+
+        await db.withTransactionAsync(async () => {
+          const existing = await db.getFirstAsync<ItemRow>(
+            `SELECT ${itemColumns} FROM items WHERE id = ?`,
+            itemId,
+          );
+          if (!existing) {
+            throw new ItemNotFoundError();
+          }
+
+          const resultingQuantity = addQuantity(existing.quantity, quantity);
+
+          const updated = await db.runAsync(
+            'UPDATE items SET quantity = ?, updated_at = ? WHERE id = ?',
+            resultingQuantity,
+            timestamp,
+            itemId,
+          );
+          if (updated.changes === 0) {
+            throw new ItemNotFoundError();
+          }
+
+          await db.runAsync(
+            `INSERT INTO inventory_transactions (${transactionColumns}) VALUES (?, ?, 'restock', ?, ?, ?, ?, ?)`,
+            transactionId,
+            itemId,
+            quantity,
+            existing.quantity,
+            resultingQuantity,
+            note,
+            timestamp,
+          );
+
+          const savedItemRow = await db.getFirstAsync<ItemRow>(
+            `SELECT ${itemColumns} FROM items WHERE id = ?`,
+            itemId,
+          );
+          const savedTxRow = await db.getFirstAsync<TransactionRow>(
+            `SELECT ${transactionColumns} FROM inventory_transactions WHERE id = ?`,
+            transactionId,
+          );
+          if (!savedItemRow || !savedTxRow) {
+            throw new DatabaseError('Could not read the updated item after recording restock.');
+          }
+
+          result = {
+            item: mapItem(savedItemRow),
+            transaction: mapTransaction(savedTxRow),
+          };
+        });
+
+        if (!result) {
+          throw new DatabaseError('Could not record restock.');
         }
         return result;
       });

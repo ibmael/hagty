@@ -117,6 +117,28 @@ function services(snapshot: { items: Item[]; locations: Location[]; categories: 
         return { item: updated, transaction: tx };
       },
     },
+    restock: {
+      async restockItem(id, input) {
+        const parsed = input as { quantity: number; note?: string | null };
+        const target = snapshot.items.find((entry) => entry.id === id);
+        if (!target) {
+          throw new Error('Item not found.');
+        }
+        const updated: Item = { ...target, quantity: target.quantity + parsed.quantity };
+        snapshot.items = snapshot.items.map((entry) => (entry.id === id ? updated : entry));
+        const tx: InventoryTransaction = {
+          id: 'tx-2',
+          itemId: id,
+          transactionType: 'restock',
+          quantityChange: parsed.quantity,
+          previousQuantity: target.quantity,
+          resultingQuantity: updated.quantity,
+          note: parsed.note ?? null,
+          createdAt: '2026-11-30T14:43:00.000Z',
+        };
+        return { item: updated, transaction: tx };
+      },
+    },
   };
 }
 
@@ -152,6 +174,9 @@ assert.deepEqual(store.getState().categories.map((entry) => entry.id), [category
 
 await store.getState().consumeItem(item.id, { quantity: 0.25, note: null });
 assert.equal(store.getState().items[0]?.quantity, 0.75);
+
+await store.getState().restockItem(item.id, { quantity: 0.5, note: 'Top up' });
+assert.equal(store.getState().items[0]?.quantity, 1.25);
 
 await store.getState().deleteLocation(location.id);
 assert.equal(store.getState().locations.length, 0);

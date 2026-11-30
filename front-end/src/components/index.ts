@@ -21,6 +21,7 @@ export { InventoryItemCard } from './InventoryItemCard';
 export { LoadingState } from './LoadingState';
 export { LocationForm } from './LocationForm';
 export { LocationSelector, type LocationOption } from './LocationSelector';
+export { RestockDialog } from './RestockDialog';
 export { ScreenContainer } from './ScreenContainer';
 export { ScreenHeader } from './ScreenHeader';
 export { Skeleton } from './Skeleton';

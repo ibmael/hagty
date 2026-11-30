@@ -283,7 +283,7 @@ CREATE INDEX idx_items_category_id ON items(category_id);
 
 ## Schema version 3
 
-Version 3 adds `inventory_transactions` to record consumption atomically with item quantity updates, while supporting future restock, receipt imports, and undo.
+Version 3 adds `inventory_transactions` to record consumption and restock atomically with item quantity updates, while supporting future receipt imports and undo.
 
 ### inventory_transactions
 
@@ -316,7 +316,7 @@ CREATE INDEX idx_inventory_transactions_created_at ON inventory_transactions(cre
 
 ## Out of scope for schema version 3
 
-Schema version 3 stores locations, categories, items, and consumption transactions. Restock, activity history UI, undo, receipt import, expiry, low stock, shopping lists, expenses, barcodes, images, and notifications are later phases. Authentication and cloud sync are paused with Phase 6 and are not part of this schema.
+Schema version 3 stores locations, categories, items, consumption transactions, and restock transactions. Activity history UI, undo, receipt import, expiry, low stock, shopping lists, expenses, barcodes, images, and notifications are later phases. Authentication and cloud sync are paused with Phase 6 and are not part of this schema.
 
 ## Extensibility
 

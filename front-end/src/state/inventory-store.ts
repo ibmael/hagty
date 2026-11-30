@@ -3,9 +3,10 @@ import { createStore, type StoreApi } from 'zustand';
 import type { Category } from '../domain/category';
 import type { Item } from '../domain/item';
 import type { Location } from '../domain/location';
-import type { ConsumeItemInput, CreateItemInput, ItemSearch, UpdateItemInput } from '../domain/schemas';
+import type { ConsumeItemInput, CreateItemInput, ItemSearch, RestockItemInput, UpdateItemInput } from '../domain/schemas';
 import { errorMessage } from '../inventory/format';
 import type { ConsumptionResult } from '../services/consumption-service';
+import type { RestockResult } from '../services/restock-service';
 import type { InventoryServices } from '../services/runtime';
 
 export type InventoryStoreState = {
@@ -19,6 +20,7 @@ export type InventoryStoreState = {
   updateItem: (id: string, input: UpdateItemInput) => Promise<Item>;
   deleteItem: (id: string) => Promise<void>;
   consumeItem: (id: string, input: ConsumeItemInput) => Promise<ConsumptionResult>;
+  restockItem: (id: string, input: RestockItemInput) => Promise<RestockResult>;
   createLocation: (name: string) => Promise<Location>;
   updateLocation: (id: string, name: string) => Promise<Location>;
   deleteLocation: (id: string) => Promise<void>;
@@ -91,6 +93,12 @@ export function createInventoryStore(getServices: () => Promise<InventoryService
     async consumeItem(id, input) {
       const services = await getServices();
       const result = await services.consumption.consumeItem(id, input);
+      await get().refresh();
+      return result;
+    },
+    async restockItem(id, input) {
+      const services = await getServices();
+      const result = await services.restock.restockItem(id, input);
       await get().refresh();
       return result;
     },

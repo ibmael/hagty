@@ -14,6 +14,7 @@ type InventoryItemCardProps = {
   categoryName?: string | null;
   onPress: () => void;
   onConsume?: () => void;
+  onRestock?: () => void;
 };
 
 export const InventoryItemCard = memo(function InventoryItemCard({
@@ -22,6 +23,7 @@ export const InventoryItemCard = memo(function InventoryItemCard({
   categoryName = null,
   onPress,
   onConsume,
+  onRestock,
 }: InventoryItemCardProps) {
   const { colors } = useTheme();
   const place = locationName ?? 'Unassigned';
@@ -48,30 +50,54 @@ export const InventoryItemCard = memo(function InventoryItemCard({
         <AppText style={styles.quantity} variant="label">
           {item.quantity} {item.unit}
         </AppText>
-        {onConsume ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Consume ${item.name}`}
-            accessibilityState={{ disabled: !canConsume }}
-            disabled={!canConsume}
-            hitSlop={6}
-            onPress={(event) => {
-              event.stopPropagation();
-              onConsume();
-            }}
-            style={({ pressed }) => [
-              styles.consumeButton,
-              {
-                backgroundColor: colors.accentSurface,
-                borderColor: colors.border,
-                opacity: !canConsume ? 0.45 : pressed ? 0.75 : 1,
-              },
-            ]}>
-            <AppText color="primary" variant="caption">
-              Consume
-            </AppText>
-          </Pressable>
-        ) : null}
+        <View style={styles.actions}>
+          {onRestock ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Restock ${item.name}`}
+              hitSlop={6}
+              onPress={(event) => {
+                event.stopPropagation();
+                onRestock();
+              }}
+              style={({ pressed }) => [
+                styles.actionButton,
+                {
+                  backgroundColor: colors.accentSurface,
+                  borderColor: colors.border,
+                  opacity: pressed ? 0.75 : 1,
+                },
+              ]}>
+              <AppText color="primary" variant="caption">
+                Restock
+              </AppText>
+            </Pressable>
+          ) : null}
+          {onConsume ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Consume ${item.name}`}
+              accessibilityState={{ disabled: !canConsume }}
+              disabled={!canConsume}
+              hitSlop={6}
+              onPress={(event) => {
+                event.stopPropagation();
+                onConsume();
+              }}
+              style={({ pressed }) => [
+                styles.actionButton,
+                {
+                  backgroundColor: colors.accentSurface,
+                  borderColor: colors.border,
+                  opacity: !canConsume ? 0.45 : pressed ? 0.75 : 1,
+                },
+              ]}>
+              <AppText color="primary" variant="caption">
+                Consume
+              </AppText>
+            </Pressable>
+          ) : null}
+        </View>
       </View>
       <AppIcon name="caret" color={colors.muted} size={iconSize.sm} />
     </AnimatedPressable>
@@ -106,7 +132,11 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     textAlign: 'right',
   },
-  consumeButton: {
+  actions: {
+    flexDirection: 'row',
+    gap: spacing.xs,
+  },
+  actionButton: {
     minHeight: 28,
     paddingHorizontal: spacing.sm,
     paddingVertical: 4,

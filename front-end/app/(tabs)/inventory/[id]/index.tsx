@@ -2,10 +2,10 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { AppButton, AppIcon, AppText, ConfirmDialog, ConsumeDialog, EmptyState, ErrorState, LoadingState, ScreenContainer, ScreenHeader, iconSize } from '@/src/components';
+import { AppButton, AppIcon, AppText, ConfirmDialog, ConsumeDialog, EmptyState, ErrorState, LoadingState, RestockDialog, ScreenContainer, ScreenHeader, iconSize } from '@/src/components';
 import { isDatabaseSupported } from '@/src/data/database';
 import type { Item } from '@/src/domain/item';
-import type { ConsumeItemInput } from '@/src/domain/schemas';
+import type { ConsumeItemInput, RestockItemInput } from '@/src/domain/schemas';
 import { errorMessage, formatTimestamp } from '@/src/inventory/format';
 import { useHideTabBar } from '@/src/navigation/useHideTabBar';
 import { useInventoryStore } from '@/src/state';
@@ -31,12 +31,16 @@ export default function ItemDetailsScreen() {
   const getLocation = useInventoryStore((state) => state.getLocation);
   const getCategory = useInventoryStore((state) => state.getCategory);
   const consumeItem = useInventoryStore((state) => state.consumeItem);
+  const restockItem = useInventoryStore((state) => state.restockItem);
   const deleteItem = useInventoryStore((state) => state.deleteItem);
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [consumingOpen, setConsumingOpen] = useState(false);
   const [consuming, setConsuming] = useState(false);
   const [consumeError, setConsumeError] = useState<string | null>(null);
+  const [restockOpen, setRestockOpen] = useState(false);
+  const [restocking, setRestocking] = useState(false);
+  const [restockError, setRestockError] = useState<string | null>(null);
   useHideTabBar();
 
   const load = useCallback(() => {
@@ -110,7 +114,26 @@ export default function ItemDetailsScreen() {
     }
   }
 
-  async function remove() {
+  async function handleRestock(input: RestockItemInput) {
+    if (!item || restocking) {
+      return;
+    }
+    setRestocking(true);
+    setRestockError(null);
+    try {
+      const result = await restockItem(item.id, input);
+      await hapticSuccess();
+      setItem(result.item);
+      setRestockOpen(false);
+      showToast('Stock updated');
+    } catch (saveError) {
+      setRestockError(errorMessage(saveError));
+    } finally {
+      setRestocking(false);
+    }
+  }
+
+    async function remove() {
     if (!item || deleting) {
       return;
     }
@@ -221,6 +244,19 @@ export default function ItemDetailsScreen() {
         }}
         onConfirm={(input) => void handleConsume(input)}
         visible={consumingOpen}
+      />
+      <RestockDialog
+        busy={restocking}
+        error={restockError}
+        item={item}
+        onCancel={() => {
+          if (!restocking) {
+            setRestockOpen(false);
+            setRestockError(null);
+          }
+        }}
+        onConfirm={(input) => void handleRestock(input)}
+        visible={restockOpen}
       />
       <ConfirmDialog
         visible={confirming}

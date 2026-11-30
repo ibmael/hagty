@@ -12,6 +12,7 @@ import {
   ErrorState,
   FilterChip,
   InventoryItemCard,
+  RestockDialog,
   ScreenContainer,
   ScreenHeader,
   Skeleton,
@@ -20,7 +21,7 @@ import {
 } from '@/src/components';
 import { isDatabaseSupported } from '@/src/data/database';
 import type { Item } from '@/src/domain/item';
-import type { ConsumeItemInput } from '@/src/domain/schemas';
+import type { ConsumeItemInput, RestockItemInput } from '@/src/domain/schemas';
 import { errorMessage } from '@/src/inventory/format';
 import {
   countItemsByCategory,
@@ -110,6 +111,9 @@ export default function InventoryScreen() {
   const [consumeTarget, setConsumeTarget] = useState<Item | null>(null);
   const [consuming, setConsuming] = useState(false);
   const [consumeError, setConsumeError] = useState<string | null>(null);
+  const [restockTarget, setRestockTarget] = useState<Item | null>(null);
+  const [restocking, setRestocking] = useState(false);
+  const [restockError, setRestockError] = useState<string | null>(null);
   const loaded = useRef(false);
   const totals = useInventoryStore((state) => state.items);
   const locations = useInventoryStore((state) => state.locations);
@@ -117,6 +121,7 @@ export default function InventoryScreen() {
   const refresh = useInventoryStore((state) => state.refresh);
   const searchItems = useInventoryStore((state) => state.searchItems);
   const consumeItem = useInventoryStore((state) => state.consumeItem);
+  const restockItem = useInventoryStore((state) => state.restockItem);
   const summary = { items: totals.length, locations: locations.length, categories: categories.length };
   const unassignedCount = useMemo(() => countUnassigned(totals), [totals]);
   const locationCounts = useMemo(() => countItemsByLocation(totals), [totals]);
