@@ -49,3 +49,6 @@ TestResults/
 .cursor/*.log
 !.cursor/rules/
 !.cursor/rules/**
+
+# Claude Code local config
+.claude/

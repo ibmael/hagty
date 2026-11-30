@@ -34,10 +34,13 @@ TypeScript strict mode. Theme tokens:
 
 - Background `#101412`
 - Surface `#191F1C`
-- Cards `#222B26`
+- Card `#222B26`
 - Primary `#36C98F`
+- Secondary `#1E8E65`
 - Text `#F4F7F5`
-- Secondary `#929D96`
+- Muted `#929D96`
+- Danger `#F07171`
+- Warning `#F3B95F`
 
 ## Backend (`back-end/`)
 

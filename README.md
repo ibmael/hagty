@@ -24,10 +24,13 @@ Premium dark-mode personal inventory app. Local-first on the device. Cloud sync 
 | --- | --- |
 | Background | `#101412` |
 | Surface | `#191F1C` |
-| Cards | `#222B26` |
+| Card | `#222B26` |
 | Primary | `#36C98F` |
+| Secondary | `#1E8E65` |
 | Text | `#F4F7F5` |
-| Secondary | `#929D96` |
+| Muted | `#929D96` |
+| Danger | `#F07171` |
+| Warning | `#F3B95F` |
 
 ## Status
 

@@ -1,50 +1,45 @@
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { Text, View } from '@/components/Themed';
-import { colors } from '@/src/theme/colors';
+import { AppCard, AppText, ScreenContainer } from '@/src/components';
+import { colors, radius, spacing } from '@/src/theme';
 
 export default function HomeScreen() {
   return (
-    <View style={styles.container}>
-      <View style={styles.mark}>
-        <Text style={styles.markText}>H</Text>
-      </View>
-      <Text style={styles.title}>Hagty</Text>
-      <Text style={styles.subtitle}>Personal inventory</Text>
-    </View>
+    <ScreenContainer style={styles.container}>
+      <AppCard style={styles.brand}>
+        <View style={styles.mark}>
+          <AppText variant="title" color="primary">
+            H
+          </AppText>
+        </View>
+        <AppText variant="display">Hagty</AppText>
+        <AppText variant="body" color="muted" style={styles.subtitle}>
+          Personal inventory
+        </AppText>
+      </AppCard>
+    </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.background,
-    padding: 24,
+  },
+  brand: {
+    alignItems: 'center',
+    backgroundColor: colors.surface,
   },
   mark: {
     width: 72,
     height: 72,
-    borderRadius: 20,
+    borderRadius: radius.xl,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surface,
-    marginBottom: 20,
-  },
-  markText: {
-    color: colors.primary,
-    fontSize: 32,
-    fontWeight: '700',
-  },
-  title: {
-    color: colors.text,
-    fontSize: 36,
-    fontWeight: '700',
+    backgroundColor: colors.card,
+    marginBottom: spacing.lg,
   },
   subtitle: {
-    marginTop: 8,
-    color: colors.secondary,
-    fontSize: 16,
+    marginTop: spacing.sm,
   },
 });

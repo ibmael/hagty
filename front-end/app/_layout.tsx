@@ -1,7 +1,7 @@
 import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
-import { colors } from '@/src/theme/colors';
+import { colors } from '@/src/theme';
 
 export { ErrorBoundary } from 'expo-router';
 

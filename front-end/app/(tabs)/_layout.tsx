@@ -1,7 +1,7 @@
 import { Tabs } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 
-import { colors } from '@/src/theme/colors';
+import { colors, typography } from '@/src/theme';
 
 export default function TabLayout() {
   return (
@@ -13,7 +13,11 @@ export default function TabLayout() {
           borderTopColor: colors.card,
         },
         tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.secondary,
+        tabBarInactiveTintColor: colors.muted,
+        tabBarLabelStyle: {
+          fontSize: typography.caption.fontSize,
+          fontWeight: typography.label.fontWeight,
+        },
         sceneStyle: { backgroundColor: colors.background },
       }}>
       <Tabs.Screen
