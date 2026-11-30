@@ -20,20 +20,10 @@ Premium dark-mode personal inventory app. Local-first on the device. Cloud sync 
 
 ## Design
 
-| Token | Hex |
-| --- | --- |
-| Background | `#101412` |
-| Surface | `#191F1C` |
-| Card | `#222B26` |
-| Primary | `#36C98F` |
-| Secondary | `#1E8E65` |
-| Text | `#F4F7F5` |
-| Muted | `#929D96` |
-| Danger | `#F07171` |
-| Warning | `#F3B95F` |
+Light and dark palettes, Manrope and Cairo, and the provisional brand mark are specified in `docs/DESIGN.md`. The first launch follows the system theme. Appearance settings are stored on the device, outside the inventory database.
 
 ## Status
 
-Phase 2 SQLite and Phase 3.1 inventory services are implemented in `front-end/`. Inventory screens are not.
+Phase 3.2 item screens and the Phase 3.2.1 visual pass are implemented in `front-end/`. Location management and the home dashboard are not.
 
-See `docs/ROADMAP.md`, `docs/ARCHITECTURE.md`, and `docs/DATABASE.md`.
+See `docs/ROADMAP.md`, `docs/ARCHITECTURE.md`, `docs/DESIGN.md`, and `docs/DATABASE.md`.

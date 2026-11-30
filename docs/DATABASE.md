@@ -154,7 +154,7 @@ Adding a future migration:
 
 ## Platform limitation
 
-Web `expo-sqlite` needs Metro WASM support and COOP/COEP headers. Those headers are not configured. The web app does not open SQLite and does not substitute an in-memory database. Android and iOS are the supported database targets.
+Web does not load `expo-sqlite`. `database.web.ts` reports that storage is unavailable, and `database.native.ts` opens SQLite on Android and iOS. There is no in-memory fallback. Android and iOS are the supported database targets.
 
 On-device Expo SQLite startup has not been executed in this environment. Schema checks and the Phase 3.1 repository and service checks run on Node.js `node:sqlite` against isolated databases, not `hagty.db`.
 
@@ -181,7 +181,7 @@ Lists and search use `ORDER BY created_at ASC, id ASC`. Search matches a trimmed
 
 Services in `front-end/src/services/` validate input, create ids and UTC timestamps, and call repositories. Missing items and locations throw `ItemNotFoundError` or `LocationNotFoundError`. A missing location reference throws `InvalidLocationReferenceError`. Invalid input throws `InvalidInputError`. SQLite failures throw `DatabaseError` with a short message and the original error as `cause`.
 
-Phase 3.1 stops at this data and service layer. Screens are not implemented. Zustand is Phase 4.
+Phase 3.2 screens call these services for item list, create, update, delete, and search. They do not run SQL. Location management screens are not implemented. Zustand is Phase 4.
 
 `createId()` in `front-end/src/domain/id.ts` returns `expo-crypto` `randomUUID()`.
 

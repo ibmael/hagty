@@ -17,15 +17,13 @@ Premium dark-mode personal inventory app. Local-first.
 
 ## Design tokens
 
-- Background: `#101412`
-- Surface: `#191F1C`
-- Card: `#222B26`
-- Primary: `#36C98F`
-- Secondary: `#1E8E65`
-- Text: `#F4F7F5`
-- Muted: `#929D96`
-- Danger: `#F07171`
-- Warning: `#F3B95F`
+Use the semantic theme in `front-end/src/theme`. Do not hardcode screen colors.
+
+Light: background `#F7F8F6`, surface `#FFFFFF`, card `#FFFFFF`, primary `#168A60`, accent `#E4F3EB`, text `#171C19`, muted `#737D76`, border `#E5E9E6`, danger `#C94040`.
+
+Dark: background `#101412`, surface `#191F1C`, card `#222B26`, primary `#36C98F`, accent `#203B30`, text `#F4F7F5`, muted `#929D96`, border `#303A34`, danger `#F07171`.
+
+Support system, light, and dark. Manrope for Latin text, Cairo for Arabic. Phosphor icons only.
 
 ## Architecture
 

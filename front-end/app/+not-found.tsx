@@ -8,7 +8,7 @@ export default function NotFoundScreen() {
   return (
     <>
       <Stack.Screen options={{ title: 'Not found' }} />
-      <ScreenContainer edges={['left', 'right', 'bottom']} style={styles.container}>
+      <ScreenContainer edges={['top', 'left', 'right', 'bottom']} style={styles.container}>
         <AppText variant="heading">This screen doesn't exist.</AppText>
         <Link href="/" style={styles.link} accessibilityRole="link">
           <AppText variant="label" color="primary">

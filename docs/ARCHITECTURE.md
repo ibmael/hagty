@@ -14,7 +14,7 @@ UI (screens, components)
 - UI renders and collects input. It does not talk to SQLite.
 - Business logic validates with Zod and updates Zustand.
 - Repositories own SQL and map rows to domain types.
-- The Phase 2 schema and Phase 3.1 inventory services are implemented. Screens are not. See `docs/DATABASE.md`.
+- The Phase 2 schema, Phase 3.1 services, and Phase 3.2 item screens are implemented. Phase 3.2.1 restyles those screens. Location management and the home dashboard are not. See `docs/DATABASE.md` and `docs/DESIGN.md`.
 - ASP.NET Core is out of scope until Phase 6. No sync client before then.
 
 ## Frontend (`front-end/`)
@@ -32,17 +32,22 @@ front-end/
   src/state/           Zustand stores (Phase 4)
 ```
 
-TypeScript strict mode. Theme tokens:
+## Inventory UI
 
-- Background `#101412`
-- Surface `#191F1C`
-- Card `#222B26`
-- Primary `#36C98F`
-- Secondary `#1E8E65`
-- Text `#F4F7F5`
-- Muted `#929D96`
-- Danger `#F07171`
-- Warning `#F3B95F`
+Screens call `loadInventoryServices()`. They do not use SQL.
+
+| Route | Screen |
+| --- | --- |
+| `/` | Home tab |
+| `/settings` | Appearance: system, light, or dark |
+| `/inventory` | Item list, search, and location filters |
+| `/inventory/new` | Add item |
+| `/inventory/[id]` | Item details and delete |
+| `/inventory/[id]/edit` | Edit item |
+
+The Inventory tab owns a stack, so add, details, and edit are not extra tabs. The list reloads when it gains focus. Search requests ignore older responses. The inventory summary uses the unfiltered item list. Web shows that local storage is unavailable and does not open the database.
+
+Theme, type, icons, motion, and splash behavior are documented in `docs/DESIGN.md`. Screens read colors from `useTheme()`. The theme preference is stored with AsyncStorage and does not change the SQLite schema.
 
 ## Backend (`back-end/`)
 

@@ -1,7 +1,8 @@
-import { Pressable, StyleSheet, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 
-import { colors, radius, spacing } from '@/src/theme';
+import { radius, spacing, useTheme } from '@/src/theme';
 
+import { AnimatedPressable } from './AnimatedPressable';
 import { AppText } from './AppText';
 
 type ButtonVariant = 'primary' | 'secondary' | 'danger';
@@ -12,12 +13,6 @@ export type AppButtonProps = Omit<PressableProps, 'style' | 'children'> & {
   style?: StyleProp<ViewStyle>;
 };
 
-const variantColors: Record<ButtonVariant, { background: string; label: string }> = {
-  primary: { background: colors.primary, label: colors.background },
-  secondary: { background: colors.secondary, label: colors.text },
-  danger: { background: colors.danger, label: colors.text },
-};
-
 export function AppButton({
   label,
   variant = 'primary',
@@ -26,26 +21,25 @@ export function AppButton({
   style,
   ...rest
 }: AppButtonProps) {
-  const palette = variantColors[variant];
+  const { colors } = useTheme();
+  const palette = {
+    primary: { background: colors.primary, label: colors.onPrimary },
+    secondary: { background: colors.accentSurface, label: colors.text },
+    danger: { background: colors.danger, label: colors.onDanger },
+  }[variant];
 
   return (
-    <Pressable
+    <AnimatedPressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: Boolean(disabled) }}
       disabled={disabled}
-      style={({ pressed }) => [
-        styles.button,
-        { backgroundColor: palette.background },
-        disabled ? styles.disabled : null,
-        pressed && !disabled ? styles.pressed : null,
-        style,
-      ]}
+      style={[styles.button, { backgroundColor: palette.background, opacity: disabled ? 0.5 : 1 }, style]}
       {...rest}>
       <AppText variant="label" style={{ color: palette.label }}>
         {label}
       </AppText>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -56,11 +50,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  pressed: {
-    opacity: 0.85,
-  },
-  disabled: {
-    opacity: 0.5,
   },
 });

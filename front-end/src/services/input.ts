@@ -10,7 +10,7 @@ export function parseInput<T>(schema: z.ZodType<T>, value: unknown): T {
   }
 
   const issue = result.error.issues[0];
-  throw new InvalidInputError(messageFor(issue?.path[0], issue?.message), { cause: result.error });
+  throw new InvalidInputError(inputIssueMessage(issue?.path[0], issue?.message), { cause: result.error });
 }
 
 export function parseUuid(id: string): string {
@@ -19,6 +19,10 @@ export function parseUuid(id: string): string {
     throw new InvalidInputError('Enter a valid identifier.', { cause: result.error });
   }
   return result.data;
+}
+
+export function inputIssueMessage(field: PropertyKey | undefined, detail?: string): string {
+  return messageFor(field, detail);
 }
 
 function messageFor(field: PropertyKey | undefined, detail: string | undefined): string {

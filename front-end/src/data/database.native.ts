@@ -1,26 +1,18 @@
 import * as SQLite from 'expo-sqlite';
-import { Platform } from 'react-native';
 
+import type { SqlClient } from './sql-client';
 import { DatabaseError } from './errors';
 import { migrate } from './migrate';
 import { DATABASE_NAME } from './migration-sql';
 
-let database: SQLite.SQLiteDatabase | null = null;
-let initialization: Promise<SQLite.SQLiteDatabase> | null = null;
+let database: SqlClient | null = null;
+let initialization: Promise<SqlClient> | null = null;
 
 export function isDatabaseSupported(): boolean {
-  return Platform.OS !== 'web' && process.env.EXPO_OS !== 'web';
+  return true;
 }
 
-export function initializeDatabase(): Promise<SQLite.SQLiteDatabase> {
-  if (!isDatabaseSupported()) {
-    return Promise.reject(
-      new DatabaseError(
-        'The on-device database is unavailable in the browser. Hagty does not use an in-memory database.',
-      ),
-    );
-  }
-
+export function initializeDatabase(): Promise<SqlClient> {
   if (database) {
     return Promise.resolve(database);
   }
@@ -41,7 +33,7 @@ export function initializeDatabase(): Promise<SQLite.SQLiteDatabase> {
   return initialization;
 }
 
-async function openDatabase(): Promise<SQLite.SQLiteDatabase> {
+async function openDatabase(): Promise<SqlClient> {
   const db = await SQLite.openDatabaseAsync(DATABASE_NAME);
 
   try {

@@ -1,45 +1,80 @@
-import { StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { AppCard, AppText, ScreenContainer } from '@/src/components';
-import { colors, radius, spacing } from '@/src/theme';
+import { AppIcon, AppText, BrandMark, ScreenContainer, iconSize } from '@/src/components';
+import { spacing, useTheme } from '@/src/theme';
 
 export default function HomeScreen() {
+  const { colors } = useTheme();
   return (
-    <ScreenContainer style={styles.container}>
-      <AppCard style={styles.brand}>
-        <View style={styles.mark}>
-          <AppText variant="title" color="primary">
-            H
-          </AppText>
-        </View>
-        <AppText variant="display">Hagty</AppText>
-        <AppText variant="body" color="muted" style={styles.subtitle}>
-          Personal inventory
+    <ScreenContainer style={styles.screen}>
+      <View style={styles.intro}>
+        <BrandMark size={52} />
+        <AppText style={styles.wordmark} variant="display">
+          Hagty
         </AppText>
-      </AppCard>
+        <AppText color="muted" style={styles.wordmark} variant="body">
+          Your belongings, kept on this device.
+        </AppText>
+      </View>
+      <View style={styles.actions}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Open inventory"
+          onPress={() => router.push('/inventory')}
+          style={[styles.row, { borderColor: colors.border }]}>
+          <AppIcon color={colors.primary} name="archive" size={iconSize.md} />
+          <View style={styles.copy}>
+            <AppText variant="label">Inventory</AppText>
+            <AppText color="muted" variant="caption">
+              Items stored on this device
+            </AppText>
+          </View>
+          <AppIcon color={colors.muted} name="caret" size={iconSize.sm} />
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Appearance settings"
+          onPress={() => router.push('/settings')}
+          style={[styles.row, { borderColor: colors.border }]}>
+          <AppIcon color={colors.text} name="gear" size={iconSize.md} />
+          <View style={styles.copy}>
+            <AppText variant="label">Appearance</AppText>
+            <AppText color="muted" variant="caption">
+              Light, dark, or system
+            </AppText>
+          </View>
+          <AppIcon color={colors.muted} name="caret" size={iconSize.sm} />
+        </Pressable>
+      </View>
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    alignItems: 'center',
-    justifyContent: 'center',
+  screen: {
+    justifyContent: 'space-between',
+    paddingBottom: spacing.lg,
   },
-  brand: {
-    alignItems: 'center',
-    backgroundColor: colors.surface,
+  intro: {
+    gap: spacing.sm,
+    paddingTop: spacing.xl,
   },
-  mark: {
-    width: 72,
-    height: 72,
-    borderRadius: radius.xl,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.card,
-    marginBottom: spacing.lg,
+  wordmark: {
+    alignSelf: 'stretch',
   },
-  subtitle: {
-    marginTop: spacing.sm,
+  actions: {
+    gap: spacing.sm,
+  },
+  row: {
+    minHeight: 64,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  copy: {
+    flex: 1,
+    gap: spacing.xs,
   },
 });

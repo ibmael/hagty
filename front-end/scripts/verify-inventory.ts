@@ -18,8 +18,16 @@ import {
   ItemNotFoundError,
   LocationNotFoundError,
 } from '../src/domain/errors.ts';
+import { parseQuantityInput } from '../src/inventory/quantity.ts';
 import { createItemService } from '../src/services/item-service.ts';
 import { createLocationService } from '../src/services/location-service.ts';
+
+assert.equal(parseQuantityInput('0'), 0);
+assert.equal(parseQuantityInput('1.5'), 1.5);
+assert.equal(parseQuantityInput('.5'), 0.5);
+assert.equal(Number.isNaN(parseQuantityInput('')), true);
+assert.equal(Number.isNaN(parseQuantityInput('-1')), true);
+assert.equal(Number.isNaN(parseQuantityInput('1.2.3')), true);
 
 const createdAt = '2026-11-30T14:43:00.000Z';
 const updatedAt = '2026-11-30T15:10:00.000Z';

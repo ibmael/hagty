@@ -2,14 +2,14 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native';
 
 import { initializeDatabase, isDatabaseSupported } from '@/src/data/database';
-import { colors, spacing } from '@/src/theme';
+import { spacing, useTheme } from '@/src/theme';
 
 import { AppButton } from './AppButton';
 import { AppText } from './AppText';
+import { LoadingState } from './LoadingState';
 import { ScreenContainer } from './ScreenContainer';
 
-const webMessage =
-  'The on-device database is unavailable in the browser. Inventory data is not loaded.';
+const webMessage = 'The on-device database is unavailable in the browser. Inventory data is not loaded.';
 
 type GateStatus = 'loading' | 'ready' | 'error';
 
@@ -19,6 +19,7 @@ type DatabaseGateProps = {
 
 export function DatabaseGate({ children }: DatabaseGateProps) {
   const supported = isDatabaseSupported();
+  const { colors } = useTheme();
   const request = useRef(0);
   const [status, setStatus] = useState<GateStatus>(supported ? 'loading' : 'ready');
   const [message, setMessage] = useState<string | null>(null);
@@ -54,8 +55,8 @@ export function DatabaseGate({ children }: DatabaseGateProps) {
 
   if (!supported) {
     return (
-      <View style={styles.host}>
-        <View accessibilityRole="alert" style={styles.notice}>
+      <View style={[styles.host, { backgroundColor: colors.background }]}>
+        <View accessibilityRole="alert" style={[styles.notice, { backgroundColor: colors.surface }]}>
           <AppText variant="caption" color="warning">
             {webMessage}
           </AppText>
@@ -68,10 +69,7 @@ export function DatabaseGate({ children }: DatabaseGateProps) {
   if (status === 'loading') {
     return (
       <ScreenContainer edges={['top', 'right', 'bottom', 'left']} style={styles.center}>
-        <AppText variant="title">Hagty</AppText>
-        <AppText variant="body" color="muted">
-          Preparing the on-device database.
-        </AppText>
+        <LoadingState label="Preparing the on-device database." />
       </ScreenContainer>
     );
   }
@@ -94,12 +92,10 @@ export function DatabaseGate({ children }: DatabaseGateProps) {
 const styles = StyleSheet.create({
   host: {
     flex: 1,
-    backgroundColor: colors.background,
   },
   notice: {
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
-    backgroundColor: colors.surface,
   },
   content: {
     flex: 1,
