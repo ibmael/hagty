@@ -1,0 +1,21 @@
+@host = http://localhost:5141
+
+GET {{host}}/health
+
+###
+POST {{host}}/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "owner@hagty.test",
+  "password": "Str0ng-pass"
+}
+
+###
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "owner@hagty.test",
+  "password": "Str0ng-pass"
+}

@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Hagty.Api/Hagty.Api.csproj" />
+    <Project Path="src/Hagty.Application/Hagty.Application.csproj" />
+    <Project Path="src/Hagty.Domain/Hagty.Domain.csproj" />
+    <Project Path="src/Hagty.Infrastructure/Hagty.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Hagty.Api.Tests/Hagty.Api.Tests.csproj" />
+    <Project Path="tests/Hagty.Application.Tests/Hagty.Application.Tests.csproj" />
+  </Folder>
+</Solution>
