@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 
 import {
@@ -14,10 +14,8 @@ import {
   iconSize,
 } from '@/src/components';
 import { isDatabaseSupported } from '@/src/data/database';
-import type { Location } from '@/src/domain/location';
 import { countItemsByLocation } from '@/src/inventory/summary';
-import { errorMessage } from '@/src/inventory/format';
-import { loadInventoryServices } from '@/src/services/runtime';
+import { useInventoryStore } from '@/src/state';
 import { radius, spacing, useTheme } from '@/src/theme';
 
 const unavailable = 'Local inventory storage is not available in the browser.';
@@ -25,52 +23,34 @@ const unavailable = 'Local inventory storage is not available in the browser.';
 export default function LocationsScreen() {
   const supported = isDatabaseSupported();
   const { colors } = useTheme();
-  const request = useRef(0);
-  const loaded = useRef(false);
-  const [locations, setLocations] = useState<Location[]>([]);
-  const [counts, setCounts] = useState<Map<string, number>>(new Map());
-  const [loading, setLoading] = useState(supported);
+  const items = useInventoryStore((state) => state.items);
+  const locations = useInventoryStore((state) => state.locations);
+  const status = useInventoryStore((state) => state.status);
+  const error = useInventoryStore((state) => state.error);
+  const refresh = useInventoryStore((state) => state.refresh);
   const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const counts = useMemo(() => countItemsByLocation(items), [items]);
+  const waiting = status === 'idle' || status === 'loading';
 
   const load = useCallback(
     async (mode: 'load' | 'refresh') => {
       if (!supported) {
         return;
       }
-      const current = request.current + 1;
-      request.current = current;
       if (mode === 'refresh') {
         setRefreshing(true);
-      } else if (!loaded.current) {
-        setLoading(true);
       }
       try {
-        const services = await loadInventoryServices();
-        const [nextLocations, items] = await Promise.all([
-          services.locations.listLocations(),
-          services.items.listItems(),
-        ]);
-        if (request.current !== current) {
-          return;
-        }
-        setLocations(nextLocations);
-        setCounts(countItemsByLocation(items));
-        setError(null);
-        loaded.current = true;
-      } catch (loadError) {
-        if (request.current !== current) {
-          return;
-        }
-        setError(errorMessage(loadError));
+        await refresh();
+      } catch {
+        // The store keeps the SQLite error for the screen.
       } finally {
-        if (request.current === current) {
-          setLoading(false);
+        if (mode === 'refresh') {
           setRefreshing(false);
         }
       }
     },
-    [supported],
+    [refresh, supported],
   );
 
   useFocusEffect(
@@ -105,7 +85,7 @@ export default function LocationsScreen() {
       <ScreenHeader action={addAction} title="Locations" />
       <FlatList
         contentContainerStyle={styles.list}
-        data={loading && !loaded.current ? [] : locations}
+        data={waiting && locations.length === 0 ? [] : locations}
         keyExtractor={(location) => location.id}
         refreshControl={
           <RefreshControl
@@ -140,20 +120,20 @@ export default function LocationsScreen() {
         }}
         style={styles.flex}
         ListEmptyComponent={
-          loading && !loaded.current ? (
+          waiting && locations.length === 0 ? (
             <View style={styles.skeletons}>
               <Skeleton height={64} />
               <Skeleton height={64} />
               <Skeleton height={64} />
             </View>
-          ) : error && !loaded.current ? (
-            <ErrorState message={error} onRetry={() => void load('load')} />
+          ) : status === 'error' && locations.length === 0 ? (
+            <ErrorState message={error ?? 'Something went wrong.'} onRetry={() => void load('load')} />
           ) : (
             <EmptyState message="Add a location to organize your items." title="No locations yet" />
           )
         }
         ListHeaderComponent={
-          error && loaded.current ? (
+          error && locations.length > 0 ? (
             <AppText accessibilityRole="alert" color="danger" variant="caption">
               {error}
             </AppText>

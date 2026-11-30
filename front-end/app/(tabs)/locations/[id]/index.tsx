@@ -21,7 +21,7 @@ import type { Item } from '@/src/domain/item';
 import type { Location } from '@/src/domain/location';
 import { errorMessage } from '@/src/inventory/format';
 import { useHideTabBar } from '@/src/navigation/useHideTabBar';
-import { loadInventoryServices } from '@/src/services/runtime';
+import { useInventoryStore } from '@/src/state';
 import { hapticSuccess } from '@/src/theme/haptics';
 import { spacing, useTheme } from '@/src/theme';
 
@@ -37,6 +37,10 @@ export default function LocationDetailsScreen() {
   const [items, setItems] = useState<Item[]>([]);
   const [loading, setLoading] = useState(supported);
   const [error, setError] = useState<string | null>(null);
+  const refresh = useInventoryStore((state) => state.refresh);
+  const getLocation = useInventoryStore((state) => state.getLocation);
+  const searchItems = useInventoryStore((state) => state.searchItems);
+  const deleteLocation = useInventoryStore((state) => state.deleteLocation);
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   useHideTabBar();
@@ -48,12 +52,9 @@ export default function LocationDetailsScreen() {
     }
     let active = true;
     setLoading(true);
-    loadInventoryServices()
-      .then(async (services) => {
-        const [nextLocation, nextItems] = await Promise.all([
-          services.locations.getLocation(locationId),
-          services.items.searchItems({ locationId }),
-        ]);
+    refresh()
+      .then(() => Promise.all([getLocation(locationId), searchItems({ locationId })]))
+      .then(([nextLocation, nextItems]) => {
         if (!active) {
           return;
         }
@@ -75,7 +76,7 @@ export default function LocationDetailsScreen() {
     return () => {
       active = false;
     };
-  }, [locationId, supported]);
+  }, [getLocation, locationId, refresh, searchItems, supported]);
 
   useFocusEffect(load);
 
@@ -85,8 +86,7 @@ export default function LocationDetailsScreen() {
     }
     setDeleting(true);
     try {
-      const services = await loadInventoryServices();
-      await services.locations.deleteLocation(location.id);
+      await deleteLocation(location.id);
       await hapticSuccess();
       setConfirming(false);
       showToast('Location deleted');

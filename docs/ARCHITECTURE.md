@@ -19,7 +19,7 @@ UI (screens, components)
 
 ## Frontend (`front-end/`)
 
-Current app layout. Zustand remains Phase 4:
+Current app layout. The inventory store is wired to the existing services:
 
 ```
 front-end/
@@ -29,12 +29,12 @@ front-end/
   src/domain/          location and item models, Zod schemas, errors
   src/services/        inventory and location use cases
   src/data/            sqlite connection, migrations, repositories
-  src/state/           Zustand stores (Phase 4)
+  src/state/           Zustand inventory store
 ```
 
 ## Inventory UI
 
-Screens call `loadInventoryServices()`. They do not use SQL.
+Screens read and write through `useInventoryStore`. The store reloads items and locations from the services after each change. Search still calls the item service. Screens do not use SQL.
 
 | Route | Screen |
 | --- | --- |

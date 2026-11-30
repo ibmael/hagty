@@ -181,7 +181,7 @@ Lists and search use `ORDER BY created_at ASC, id ASC`. Search matches a trimmed
 
 Services in `front-end/src/services/` validate input, create ids and UTC timestamps, and call repositories. Missing items and locations throw `ItemNotFoundError` or `LocationNotFoundError`. A missing location reference throws `InvalidLocationReferenceError`. Invalid input throws `InvalidInputError`. SQLite failures throw `DatabaseError` with a short message and the original error as `cause`.
 
-Phase 3.2 screens call these services for item list, create, update, delete, and search. They do not run SQL. Location management screens are not implemented. Zustand is Phase 4.
+Screens call these services through the Zustand inventory store for item and location list, create, update, delete, and search. They do not run SQL. Schema version stays 1.
 
 `createId()` in `front-end/src/domain/id.ts` returns `expo-crypto` `randomUUID()`.
 

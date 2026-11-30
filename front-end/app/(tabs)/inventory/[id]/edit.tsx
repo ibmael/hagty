@@ -4,11 +4,10 @@ import { useCallback, useState } from 'react';
 import { EmptyState, ErrorState, InventoryForm, LoadingState, ScreenContainer, ScreenHeader, useToast } from '@/src/components';
 import { isDatabaseSupported } from '@/src/data/database';
 import type { Item } from '@/src/domain/item';
-import type { Location } from '@/src/domain/location';
 import type { CreateItemInput } from '@/src/domain/schemas';
 import { errorMessage } from '@/src/inventory/format';
 import { useHideTabBar } from '@/src/navigation/useHideTabBar';
-import { loadInventoryServices, type InventoryServices } from '@/src/services/runtime';
+import { useInventoryStore } from '@/src/state';
 import { hapticSuccess } from '@/src/theme/haptics';
 
 const unavailable = 'Local inventory storage is not available in the browser.';
@@ -18,9 +17,11 @@ export default function EditItemScreen() {
   const showToast = useToast();
   const { id } = useLocalSearchParams<{ id: string }>();
   const itemId = Array.isArray(id) ? id[0] : id;
-  const [services, setServices] = useState<InventoryServices | null>(null);
+  const locations = useInventoryStore((state) => state.locations);
+  const refresh = useInventoryStore((state) => state.refresh);
+  const getItem = useInventoryStore((state) => state.getItem);
+  const updateItem = useInventoryStore((state) => state.updateItem);
   const [item, setItem] = useState<Item | null>(null);
-  const [locations, setLocations] = useState<Location[]>([]);
   const [loading, setLoading] = useState(supported);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -34,15 +35,13 @@ export default function EditItemScreen() {
     }
     let active = true;
     setLoading(true);
-    loadInventoryServices()
-      .then(async (next) => {
-        const [current, rows] = await Promise.all([next.items.getItem(itemId), next.locations.listLocations()]);
+    refresh()
+      .then(() => getItem(itemId))
+      .then((current) => {
         if (!active) {
           return;
         }
-        setServices(next);
         setItem(current);
-        setLocations(rows);
         setError(null);
       })
       .catch((loadError: unknown) => {
@@ -58,18 +57,18 @@ export default function EditItemScreen() {
     return () => {
       active = false;
     };
-  }, [itemId, supported]);
+  }, [getItem, itemId, refresh, supported]);
 
   useFocusEffect(load);
 
   async function save(input: CreateItemInput) {
-    if (!services || !item || saving) {
+    if (!item || saving) {
       return;
     }
     setSaving(true);
     setFormError(null);
     try {
-      await services.items.updateItem(item.id, {
+      await updateItem(item.id, {
         name: input.name,
         quantity: input.quantity,
         unit: input.unit,

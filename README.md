@@ -24,6 +24,6 @@ Light and dark palettes, Manrope and Cairo, and the provisional brand mark are s
 
 ## Status
 
-Phase 3 item screens, location management, and the home dashboard are implemented in `front-end/`.
+Phase 4 Zustand state is implemented in `front-end/`. SQLite remains the source of truth.
 
 See `docs/ROADMAP.md`, `docs/ARCHITECTURE.md`, `docs/DESIGN.md`, and `docs/DATABASE.md`.

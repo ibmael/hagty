@@ -17,9 +17,8 @@ import {
 } from '@/src/components';
 import { isDatabaseSupported } from '@/src/data/database';
 import type { Item } from '@/src/domain/item';
-import type { Location } from '@/src/domain/location';
 import { errorMessage } from '@/src/inventory/format';
-import { loadInventoryServices } from '@/src/services/runtime';
+import { useInventoryStore } from '@/src/state';
 import { spacing, useTheme } from '@/src/theme';
 
 type LocationFilter = 'all' | 'unassigned' | string;
@@ -34,12 +33,15 @@ export default function InventoryScreen() {
   const [appliedSearch, setAppliedSearch] = useState('');
   const [filter, setFilter] = useState<LocationFilter>('all');
   const [items, setItems] = useState<Item[]>([]);
-  const [locations, setLocations] = useState<Location[]>([]);
-  const [summary, setSummary] = useState({ items: 0, locations: 0 });
   const [loading, setLoading] = useState(supported);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const loaded = useRef(false);
+  const totals = useInventoryStore((state) => state.items);
+  const locations = useInventoryStore((state) => state.locations);
+  const refresh = useInventoryStore((state) => state.refresh);
+  const searchItems = useInventoryStore((state) => state.searchItems);
+  const summary = { items: totals.length, locations: locations.length };
 
   const load = useCallback(
     async (mode: 'load' | 'refresh') => {
@@ -54,19 +56,13 @@ export default function InventoryScreen() {
         setLoading(true);
       }
       try {
-        const services = await loadInventoryServices();
+        await refresh();
         const locationId = filter === 'all' ? undefined : filter === 'unassigned' ? null : filter;
-        const [totals, nextItems, nextLocations] = await Promise.all([
-          services.items.listItems(),
-          services.items.searchItems({ search: appliedSearch, locationId }),
-          services.locations.listLocations(),
-        ]);
+        const nextItems = await searchItems({ search: appliedSearch, locationId });
         if (request.current !== current) {
           return;
         }
-        setSummary({ items: totals.length, locations: nextLocations.length });
         setItems(nextItems);
-        setLocations(nextLocations);
         setError(null);
         loaded.current = true;
       } catch (loadError) {
@@ -81,7 +77,7 @@ export default function InventoryScreen() {
         }
       }
     },
-    [appliedSearch, filter, supported],
+    [appliedSearch, filter, refresh, searchItems, supported],
   );
 
   useFocusEffect(

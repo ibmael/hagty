@@ -7,7 +7,7 @@ import { isDatabaseSupported } from '@/src/data/database';
 import type { Item } from '@/src/domain/item';
 import { errorMessage, formatTimestamp } from '@/src/inventory/format';
 import { useHideTabBar } from '@/src/navigation/useHideTabBar';
-import { loadInventoryServices } from '@/src/services/runtime';
+import { useInventoryStore } from '@/src/state';
 import { hapticSuccess } from '@/src/theme/haptics';
 import { spacing, useTheme } from '@/src/theme';
 import { useToast } from '@/src/components/Toast';
@@ -24,6 +24,10 @@ export default function ItemDetailsScreen() {
   const [locationName, setLocationName] = useState<string | null>(null);
   const [loading, setLoading] = useState(supported);
   const [error, setError] = useState<string | null>(null);
+  const refresh = useInventoryStore((state) => state.refresh);
+  const getItem = useInventoryStore((state) => state.getItem);
+  const getLocation = useInventoryStore((state) => state.getLocation);
+  const deleteItem = useInventoryStore((state) => state.deleteItem);
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   useHideTabBar();
@@ -35,13 +39,13 @@ export default function ItemDetailsScreen() {
     }
     let active = true;
     setLoading(true);
-    loadInventoryServices()
-      .then(async (services) => {
-        const next = await services.items.getItem(itemId);
+    refresh()
+      .then(() => getItem(itemId))
+      .then(async (next) => {
         let place: string | null = null;
         if (next.locationId) {
           try {
-            place = (await services.locations.getLocation(next.locationId)).name;
+            place = (await getLocation(next.locationId)).name;
           } catch {
             place = null;
           }
@@ -67,7 +71,7 @@ export default function ItemDetailsScreen() {
     return () => {
       active = false;
     };
-  }, [itemId, supported]);
+  }, [getItem, getLocation, itemId, refresh, supported]);
 
   useFocusEffect(load);
 
@@ -77,8 +81,7 @@ export default function ItemDetailsScreen() {
     }
     setDeleting(true);
     try {
-      const services = await loadInventoryServices();
-      await services.items.deleteItem(item.id);
+      await deleteItem(item.id);
       await hapticSuccess();
       setConfirming(false);
       showToast('Item deleted');

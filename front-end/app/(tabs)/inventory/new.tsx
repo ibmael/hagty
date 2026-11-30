@@ -3,11 +3,10 @@ import { useCallback, useState } from 'react';
 
 import { EmptyState, ErrorState, InventoryForm, LoadingState, ScreenContainer, ScreenHeader, useToast } from '@/src/components';
 import { isDatabaseSupported } from '@/src/data/database';
-import type { Location } from '@/src/domain/location';
 import type { CreateItemInput } from '@/src/domain/schemas';
 import { errorMessage } from '@/src/inventory/format';
 import { useHideTabBar } from '@/src/navigation/useHideTabBar';
-import { loadInventoryServices, type InventoryServices } from '@/src/services/runtime';
+import { useInventoryStore } from '@/src/state';
 import { hapticSuccess } from '@/src/theme/haptics';
 
 const unavailable = 'Local inventory storage is not available in the browser.';
@@ -15,11 +14,12 @@ const unavailable = 'Local inventory storage is not available in the browser.';
 export default function AddItemScreen() {
   const supported = isDatabaseSupported();
   const showToast = useToast();
-  const [services, setServices] = useState<InventoryServices | null>(null);
-  const [locations, setLocations] = useState<Location[]>([]);
-  const [loading, setLoading] = useState(supported);
+  const locations = useInventoryStore((state) => state.locations);
+  const status = useInventoryStore((state) => state.status);
+  const storeError = useInventoryStore((state) => state.error);
+  const refresh = useInventoryStore((state) => state.refresh);
+  const createItem = useInventoryStore((state) => state.createItem);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   useHideTabBar();
 
@@ -27,43 +27,19 @@ export default function AddItemScreen() {
     if (!supported) {
       return;
     }
-    let active = true;
-    setLoading(true);
-    loadInventoryServices()
-      .then(async (next) => {
-        const rows = await next.locations.listLocations();
-        if (!active) {
-          return;
-        }
-        setServices(next);
-        setLocations(rows);
-        setError(null);
-      })
-      .catch((loadError: unknown) => {
-        if (active) {
-          setError(errorMessage(loadError));
-        }
-      })
-      .finally(() => {
-        if (active) {
-          setLoading(false);
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, [supported]);
+    void refresh().catch(() => undefined);
+  }, [refresh, supported]);
 
   useFocusEffect(load);
 
   async function save(input: CreateItemInput) {
-    if (!services || saving) {
+    if (saving || status !== 'ready') {
       return;
     }
     setSaving(true);
     setFormError(null);
     try {
-      await services.items.createItem(input);
+      await createItem(input);
       await hapticSuccess();
       showToast('Item saved');
       router.back();
@@ -82,7 +58,7 @@ export default function AddItemScreen() {
     );
   }
 
-  if (loading && !services) {
+  if (status === 'idle' || status === 'loading') {
     return (
       <ScreenContainer edges={['top', 'left', 'right', 'bottom']}>
         <ScreenHeader title="Add item" variant="nested" />
@@ -91,11 +67,11 @@ export default function AddItemScreen() {
     );
   }
 
-  if (error && !services) {
+  if (status === 'error') {
     return (
       <ScreenContainer edges={['top', 'left', 'right', 'bottom']}>
         <ScreenHeader title="Add item" variant="nested" />
-        <ErrorState message={error} onRetry={load} />
+        <ErrorState message={storeError ?? 'Something went wrong.'} onRetry={load} />
       </ScreenContainer>
     );
   }

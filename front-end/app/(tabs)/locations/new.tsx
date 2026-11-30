@@ -5,7 +5,7 @@ import { EmptyState, ErrorState, LoadingState, LocationForm, ScreenContainer, Sc
 import { isDatabaseSupported } from '@/src/data/database';
 import { errorMessage } from '@/src/inventory/format';
 import { useHideTabBar } from '@/src/navigation/useHideTabBar';
-import { loadInventoryServices, type InventoryServices } from '@/src/services/runtime';
+import { useInventoryStore } from '@/src/state';
 import { hapticSuccess } from '@/src/theme/haptics';
 
 const unavailable = 'Local inventory storage is not available in the browser.';
@@ -13,10 +13,11 @@ const unavailable = 'Local inventory storage is not available in the browser.';
 export default function AddLocationScreen() {
   const supported = isDatabaseSupported();
   const showToast = useToast();
-  const [services, setServices] = useState<InventoryServices | null>(null);
-  const [loading, setLoading] = useState(supported);
+  const status = useInventoryStore((state) => state.status);
+  const storeError = useInventoryStore((state) => state.error);
+  const refresh = useInventoryStore((state) => state.refresh);
+  const createLocation = useInventoryStore((state) => state.createLocation);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   useHideTabBar();
 
@@ -24,41 +25,19 @@ export default function AddLocationScreen() {
     if (!supported) {
       return;
     }
-    let active = true;
-    setLoading(true);
-    loadInventoryServices()
-      .then((next) => {
-        if (!active) {
-          return;
-        }
-        setServices(next);
-        setError(null);
-      })
-      .catch((loadError: unknown) => {
-        if (active) {
-          setError(errorMessage(loadError));
-        }
-      })
-      .finally(() => {
-        if (active) {
-          setLoading(false);
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, [supported]);
+    void refresh().catch(() => undefined);
+  }, [refresh, supported]);
 
   useFocusEffect(load);
 
   async function save(name: string) {
-    if (!services || saving) {
+    if (saving || status !== 'ready') {
       return;
     }
     setSaving(true);
     setFormError(null);
     try {
-      await services.locations.createLocation({ name });
+      await createLocation(name);
       await hapticSuccess();
       showToast('Location saved');
       router.back();
@@ -77,7 +56,7 @@ export default function AddLocationScreen() {
     );
   }
 
-  if (loading && !services) {
+  if (status === 'idle' || status === 'loading') {
     return (
       <ScreenContainer edges={['top', 'left', 'right', 'bottom']}>
         <ScreenHeader title="Add location" variant="nested" />
@@ -86,11 +65,11 @@ export default function AddLocationScreen() {
     );
   }
 
-  if (error && !services) {
+  if (status === 'error') {
     return (
       <ScreenContainer edges={['top', 'left', 'right', 'bottom']}>
         <ScreenHeader title="Add location" variant="nested" />
-        <ErrorState message={error} onRetry={load} />
+        <ErrorState message={storeError ?? 'Something went wrong.'} onRetry={load} />
       </ScreenContainer>
     );
   }

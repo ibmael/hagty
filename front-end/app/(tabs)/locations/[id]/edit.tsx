@@ -6,7 +6,7 @@ import { isDatabaseSupported } from '@/src/data/database';
 import type { Location } from '@/src/domain/location';
 import { errorMessage } from '@/src/inventory/format';
 import { useHideTabBar } from '@/src/navigation/useHideTabBar';
-import { loadInventoryServices, type InventoryServices } from '@/src/services/runtime';
+import { useInventoryStore } from '@/src/state';
 import { hapticSuccess } from '@/src/theme/haptics';
 
 const unavailable = 'Local inventory storage is not available in the browser.';
@@ -16,7 +16,9 @@ export default function EditLocationScreen() {
   const showToast = useToast();
   const { id } = useLocalSearchParams<{ id: string }>();
   const locationId = Array.isArray(id) ? id[0] : id;
-  const [services, setServices] = useState<InventoryServices | null>(null);
+  const refresh = useInventoryStore((state) => state.refresh);
+  const getLocation = useInventoryStore((state) => state.getLocation);
+  const updateLocation = useInventoryStore((state) => state.updateLocation);
   const [location, setLocation] = useState<Location | null>(null);
   const [loading, setLoading] = useState(supported);
   const [saving, setSaving] = useState(false);
@@ -31,13 +33,12 @@ export default function EditLocationScreen() {
     }
     let active = true;
     setLoading(true);
-    loadInventoryServices()
-      .then(async (next) => {
-        const current = await next.locations.getLocation(locationId);
+    refresh()
+      .then(() => getLocation(locationId))
+      .then((current) => {
         if (!active) {
           return;
         }
-        setServices(next);
         setLocation(current);
         setError(null);
       })
@@ -54,18 +55,18 @@ export default function EditLocationScreen() {
     return () => {
       active = false;
     };
-  }, [locationId, supported]);
+  }, [getLocation, locationId, refresh, supported]);
 
   useFocusEffect(load);
 
   async function save(name: string) {
-    if (!services || !location || saving) {
+    if (!location || saving) {
       return;
     }
     setSaving(true);
     setFormError(null);
     try {
-      await services.locations.updateLocation(location.id, { name });
+      await updateLocation(location.id, name);
       await hapticSuccess();
       showToast('Location updated');
       router.back();
