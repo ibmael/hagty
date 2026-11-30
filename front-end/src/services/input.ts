@@ -35,6 +35,8 @@ function messageFor(field: PropertyKey | undefined, detail: string | undefined):
       return 'Enter a quantity that is zero or greater.';
     case 'locationId':
       return 'Choose a valid location.';
+    case 'categoryId':
+      return 'Choose a valid category.';
     case 'id':
       return 'Enter a valid identifier.';
     default:

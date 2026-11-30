@@ -1,6 +1,11 @@
+import type { CategoryRepository } from '../data/repositories/category-repository';
 import type { ItemRepository } from '../data/repositories/item-repository';
 import type { LocationRepository } from '../data/repositories/location-repository';
-import { InvalidLocationReferenceError, ItemNotFoundError } from '../domain/errors';
+import {
+  InvalidCategoryReferenceError,
+  InvalidLocationReferenceError,
+  ItemNotFoundError,
+} from '../domain/errors';
 import type { Item } from '../domain/item';
 import {
   createItemInputSchema,
@@ -24,18 +29,20 @@ export type ItemService = {
 type ItemServiceDependencies = {
   items: ItemRepository;
   locations: LocationRepository;
+  categories: CategoryRepository;
   createId: () => string;
   now?: () => string;
 };
 
 export function createItemService(dependencies: ItemServiceDependencies): ItemService {
-  const { items, locations, createId } = dependencies;
+  const { items, locations, categories, createId } = dependencies;
   const now = dependencies.now ?? nowUtc;
 
   return {
     async createItem(input) {
       const parsed = parseInput(createItemInputSchema, input);
       await requireLocation(locations, parsed.locationId);
+      await requireCategory(categories, parsed.categoryId);
       const timestamp = now();
       return items.create({
         id: createId(),
@@ -43,6 +50,7 @@ export function createItemService(dependencies: ItemServiceDependencies): ItemSe
         quantity: parsed.quantity,
         unit: parsed.unit,
         locationId: parsed.locationId,
+        categoryId: parsed.categoryId,
         createdAt: timestamp,
         updatedAt: timestamp,
       });
@@ -72,6 +80,7 @@ export function createItemService(dependencies: ItemServiceDependencies): ItemSe
         updatedAt: now(),
       };
       await requireLocation(locations, next.locationId);
+      await requireCategory(categories, next.categoryId);
       const saved = await items.update(next);
       if (!saved) {
         throw new ItemNotFoundError();
@@ -97,5 +106,15 @@ async function requireLocation(locations: LocationRepository, locationId: string
   const location = await locations.findById(locationId);
   if (!location) {
     throw new InvalidLocationReferenceError();
+  }
+}
+
+async function requireCategory(categories: CategoryRepository, categoryId: string | null): Promise<void> {
+  if (categoryId === null) {
+    return;
+  }
+  const category = await categories.findById(categoryId);
+  if (!category) {
+    throw new InvalidCategoryReferenceError();
   }
 }

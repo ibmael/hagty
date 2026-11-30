@@ -4,23 +4,26 @@
  */
 import assert from 'node:assert/strict';
 
+import type { Category } from '../src/domain/category.ts';
 import type { Item } from '../src/domain/item.ts';
 import type { Location } from '../src/domain/location.ts';
 import type { InventoryServices } from '../src/services/runtime.ts';
 import { createInventoryStore } from '../src/state/inventory-store.ts';
 
 const location: Location = { id: 'loc-1', name: 'Pantry', createdAt: '2026-11-30T14:43:00.000Z' };
+const category: Category = { id: 'cat-1', name: 'Grains', createdAt: '2026-11-30T14:43:00.000Z' };
 const item: Item = {
   id: 'item-1',
   name: 'Rice',
   quantity: 1,
   unit: 'kg',
   locationId: location.id,
+  categoryId: category.id,
   createdAt: '2026-11-30T14:43:00.000Z',
   updatedAt: '2026-11-30T14:43:00.000Z',
 };
 
-function services(snapshot: { items: Item[]; locations: Location[] }): InventoryServices {
+function services(snapshot: { items: Item[]; locations: Location[]; categories: Category[] }): InventoryServices {
   return {
     items: {
       async listItems() {
@@ -65,10 +68,36 @@ function services(snapshot: { items: Item[]; locations: Location[] }): Inventory
         snapshot.items = snapshot.items.map((entry) => (entry.locationId === id ? { ...entry, locationId: null } : entry));
       },
     },
+    categories: {
+      async listCategories() {
+        return snapshot.categories;
+      },
+      async createCategory(input) {
+        const next = { ...category, name: (input as { name: string }).name };
+        snapshot.categories = [...snapshot.categories, next];
+        return next;
+      },
+      async getCategory(id) {
+        const found = snapshot.categories.find((entry) => entry.id === id);
+        if (!found) {
+          throw new Error('Category not found.');
+        }
+        return found;
+      },
+      async updateCategory(id, input) {
+        const updated = { ...category, id, name: (input as { name: string }).name };
+        snapshot.categories = snapshot.categories.map((entry) => (entry.id === id ? updated : entry));
+        return updated;
+      },
+      async deleteCategory(id) {
+        snapshot.categories = snapshot.categories.filter((entry) => entry.id !== id);
+        snapshot.items = snapshot.items.map((entry) => (entry.categoryId === id ? { ...entry, categoryId: null } : entry));
+      },
+    },
   };
 }
 
-const snapshot = { items: [] as Item[], locations: [] as Location[] };
+const snapshot = { items: [] as Item[], locations: [] as Location[], categories: [] as Category[] };
 let releaseFirst: () => void = () => undefined;
 let reads = 0;
 const store = createInventoryStore(async () => {
@@ -77,7 +106,7 @@ const store = createInventoryStore(async () => {
     await new Promise<void>((resolve) => {
       releaseFirst = resolve;
     });
-    return services({ items: [], locations: [] });
+    return services({ items: [], locations: [], categories: [] });
   }
   return services(snapshot);
 });
@@ -92,13 +121,19 @@ assert.deepEqual(store.getState().items, []);
 
 snapshot.items = [];
 snapshot.locations = [location];
-await store.getState().createItem({ name: 'Rice', quantity: 1, unit: 'kg', locationId: location.id });
+snapshot.categories = [category];
+await store.getState().createItem({ name: 'Rice', quantity: 1, unit: 'kg', locationId: location.id, categoryId: category.id });
 assert.deepEqual(store.getState().items.map((entry) => entry.id), [item.id]);
 assert.deepEqual(store.getState().locations.map((entry) => entry.id), [location.id]);
+assert.deepEqual(store.getState().categories.map((entry) => entry.id), [category.id]);
 
 await store.getState().deleteLocation(location.id);
 assert.equal(store.getState().locations.length, 0);
 assert.equal(store.getState().items[0]?.locationId, null);
+
+await store.getState().deleteCategory(category.id);
+assert.equal(store.getState().categories.length, 0);
+assert.equal(store.getState().items[0]?.categoryId, null);
 
 let failed = false;
 const failing = createInventoryStore(async () => {

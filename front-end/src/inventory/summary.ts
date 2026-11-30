@@ -21,6 +21,27 @@ export function countItemsByLocation(items: readonly Item[]): Map<string, number
   return counts;
 }
 
+export function countUncategorized(items: readonly Item[]): number {
+  let count = 0;
+  for (const item of items) {
+    if (item.categoryId === null) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+export function countItemsByCategory(items: readonly Item[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const item of items) {
+    if (!item.categoryId) {
+      continue;
+    }
+    counts.set(item.categoryId, (counts.get(item.categoryId) ?? 0) + 1);
+  }
+  return counts;
+}
+
 export function recentItems(items: readonly Item[], limit = 5): Item[] {
   return [...items]
     .sort((left, right) => {

@@ -9,6 +9,7 @@ import { spacing, useTheme } from '@/src/theme';
 import { AppButton } from './AppButton';
 import { AppInput } from './AppInput';
 import { AppText } from './AppText';
+import { CategorySelector, type CategoryOption } from './CategorySelector';
 import { FormField } from './FormField';
 import { LocationSelector, type LocationOption } from './LocationSelector';
 
@@ -17,22 +18,25 @@ export type InventoryFormValues = {
   quantity: string;
   unit: string;
   locationId: string | null;
+  categoryId: string | null;
 };
 
 type InventoryFormProps = {
   initialValues: InventoryFormValues;
   locations: readonly LocationOption[];
+  categories: readonly CategoryOption[];
   submitLabel: string;
   saving: boolean;
   formError?: string | null;
   onSubmit: (input: CreateItemInput) => void;
 };
 
-type FieldErrors = Partial<Record<'name' | 'quantity' | 'unit' | 'locationId', string>>;
+type FieldErrors = Partial<Record<'name' | 'quantity' | 'unit' | 'locationId' | 'categoryId', string>>;
 
 export function InventoryForm({
   initialValues,
   locations,
+  categories,
   submitLabel,
   saving,
   formError,
@@ -42,6 +46,7 @@ export function InventoryForm({
   const [quantity, setQuantity] = useState(initialValues.quantity);
   const [unit, setUnit] = useState(initialValues.unit);
   const [locationId, setLocationId] = useState<string | null>(initialValues.locationId);
+  const [categoryId, setCategoryId] = useState<string | null>(initialValues.categoryId);
   const [errors, setErrors] = useState<FieldErrors>({});
   const { colors } = useTheme();
 
@@ -54,12 +59,16 @@ export function InventoryForm({
       quantity: parseQuantityInput(quantity),
       unit,
       locationId,
+      categoryId,
     });
     if (!parsed.success) {
       const next: FieldErrors = {};
       for (const issue of parsed.error.issues) {
         const field = issue.path[0];
-        if ((field === 'name' || field === 'quantity' || field === 'unit' || field === 'locationId') && !next[field]) {
+        if (
+          (field === 'name' || field === 'quantity' || field === 'unit' || field === 'locationId' || field === 'categoryId') &&
+          !next[field]
+        ) {
           next[field] = inputIssueMessage(field, issue.message);
         }
       }
@@ -99,6 +108,14 @@ export function InventoryForm({
           {locations.length === 0 ? (
             <AppText variant="caption" color="muted">
               No saved locations yet. You can keep this item unassigned.
+            </AppText>
+          ) : null}
+        </FormField>
+        <FormField label="Category" error={errors.categoryId}>
+          <CategorySelector categories={categories} value={categoryId} onChange={setCategoryId} />
+          {categories.length === 0 ? (
+            <AppText variant="caption" color="muted">
+              No saved categories yet. You can keep this item uncategorized.
             </AppText>
           ) : null}
         </FormField>

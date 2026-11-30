@@ -246,9 +246,44 @@ front-end/src/components/DatabaseGate.tsx
 
 `database.ts` opens the connection and applies pragmas. `migrate.ts` runs versioned SQL. Repositories are the only callers of table SQL. `front-end/scripts/verify-database.ts` checks that SQL with Node.js `node:sqlite`.
 
-## Out of scope for schema version 1
+## Schema version 2
 
-Schema version 1 stores locations and items only. Categories, consumption, restock, activity history, undo, receipt import, expiry, low stock, shopping lists, expenses, barcodes, images, and notifications are Phases 7–13. They need their own approved migrations. Authentication and cloud sync are paused with Phase 6 and are not part of this schema.
+Version 1 (`locations`, `items`) is preserved. Version 2 adds `categories`, a unique case-insensitive trimmed-name index on `categories`, and a nullable `category_id` column on `items` with `ON DELETE SET NULL`.
+
+### categories
+
+| Column | SQLite type | Constraints |
+| --- | --- | --- |
+| id | TEXT | PRIMARY KEY NOT NULL |
+| name | TEXT | NOT NULL, non-empty, unique ignoring case and surrounding whitespace |
+| created_at | TEXT | NOT NULL |
+
+### items (version 2 addition)
+
+| Column | SQLite type | Constraints |
+| --- | --- | --- |
+| category_id | TEXT | NULL allowed, foreign key to `categories.id` (`ON DELETE SET NULL`) |
+
+```sql
+CREATE TABLE categories (
+  id TEXT PRIMARY KEY NOT NULL,
+  name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+  created_at TEXT NOT NULL
+);
+
+CREATE UNIQUE INDEX idx_categories_name_unique ON categories(lower(trim(name)));
+
+ALTER TABLE items ADD COLUMN category_id TEXT REFERENCES categories(id) ON DELETE SET NULL;
+
+CREATE INDEX idx_items_category_id ON items(category_id);
+```
+
+- Deleting a category sets `items.category_id` to null. It does not delete items.
+- Category names are unique ignoring case and surrounding whitespace (`lower(trim(name))`).
+
+## Out of scope for schema version 2
+
+Schema version 2 stores locations, categories, and items only. Consumption, restock, activity history, undo, receipt import, expiry, low stock, shopping lists, expenses, barcodes, images, and notifications are later phases. They need their own approved migrations. Authentication and cloud sync are paused with Phase 6 and are not part of this schema.
 
 ## Extensibility
 

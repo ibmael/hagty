@@ -32,3 +32,24 @@ export class InvalidLocationReferenceError extends InventoryError {
     this.name = 'InvalidLocationReferenceError';
   }
 }
+
+export class CategoryNotFoundError extends InventoryError {
+  constructor() {
+    super('That category no longer exists.');
+    this.name = 'CategoryNotFoundError';
+  }
+}
+
+export class InvalidCategoryReferenceError extends InventoryError {
+  constructor() {
+    super('That category does not exist.');
+    this.name = 'InvalidCategoryReferenceError';
+  }
+}
+
+export class DuplicateCategoryError extends InventoryError {
+  constructor() {
+    super('A category with this name already exists.');
+    this.name = 'DuplicateCategoryError';
+  }
+}

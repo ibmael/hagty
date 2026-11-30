@@ -18,6 +18,7 @@ export default function EditItemScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const itemId = Array.isArray(id) ? id[0] : id;
   const locations = useInventoryStore((state) => state.locations);
+  const categories = useInventoryStore((state) => state.categories);
   const refresh = useInventoryStore((state) => state.refresh);
   const getItem = useInventoryStore((state) => state.getItem);
   const updateItem = useInventoryStore((state) => state.updateItem);
@@ -73,6 +74,7 @@ export default function EditItemScreen() {
         quantity: input.quantity,
         unit: input.unit,
         locationId: input.locationId,
+        categoryId: input.categoryId,
       });
       await hapticSuccess();
       showToast('Item updated');
@@ -129,8 +131,10 @@ export default function EditItemScreen() {
           quantity: String(item.quantity),
           unit: item.unit,
           locationId: item.locationId,
+          categoryId: item.categoryId,
         }}
         locations={locations}
+        categories={categories}
         submitLabel="Save changes"
         saving={saving}
         formError={formError}

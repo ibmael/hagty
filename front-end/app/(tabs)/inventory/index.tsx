@@ -19,33 +19,74 @@ import {
 import { isDatabaseSupported } from '@/src/data/database';
 import type { Item } from '@/src/domain/item';
 import { errorMessage } from '@/src/inventory/format';
-import { countItemsByLocation, countUnassigned } from '@/src/inventory/summary';
+import {
+  countItemsByCategory,
+  countItemsByLocation,
+  countUnassigned,
+  countUncategorized,
+} from '@/src/inventory/summary';
 import { useInventoryStore } from '@/src/state';
 import { radius, spacing, useTheme } from '@/src/theme';
 
 type LocationFilter = 'all' | 'unassigned' | string;
+type CategoryFilter = 'all' | 'uncategorized' | string;
 
 const unavailable = 'Local inventory storage is not available in the browser.';
 
-function noResultCopy(query: string, filter: LocationFilter, locationName: string | null): { title: string; message: string } {
-  if (query.length > 0 && filter === 'unassigned') {
-    return { title: 'No matching items', message: `No unassigned items match “${query}”.` };
-  }
-  if (query.length > 0 && filter !== 'all') {
-    return {
-      title: 'No matching items',
-      message: `No items match “${query}” in ${locationName ?? 'this location'}.`,
-    };
-  }
-  if (query.length > 0) {
-    return { title: 'No matching items', message: `No items match “${query}”.` };
-  }
-  if (filter === 'unassigned') {
+function noResultCopy(
+  query: string,
+  locationFilter: LocationFilter,
+  locationName: string | null,
+  categoryFilter: CategoryFilter,
+  categoryName: string | null,
+): { title: string; message: string } {
+  const hasQuery = query.length > 0;
+  const hasLocation = locationFilter !== 'all';
+  const hasCategory = categoryFilter !== 'all';
+
+  if (!hasQuery && locationFilter === 'unassigned' && !hasCategory) {
     return { title: 'No unassigned items', message: 'Every item is assigned to a location.' };
   }
+  if (!hasQuery && !hasLocation && categoryFilter === 'uncategorized') {
+    return { title: 'No uncategorized items', message: 'Every item is assigned to a category.' };
+  }
+  if (!hasQuery && hasLocation && !hasCategory) {
+    return {
+      title: 'No items in this location',
+      message: `${locationName ?? 'This location'} has no items yet.`,
+    };
+  }
+  if (!hasQuery && !hasLocation && hasCategory) {
+    return {
+      title: 'No items in this category',
+      message: `${categoryName ?? 'This category'} has no items yet.`,
+    };
+  }
+
+  const scopes: string[] = [];
+  if (locationFilter === 'unassigned') {
+    scopes.push('unassigned locations');
+  } else if (hasLocation) {
+    scopes.push(locationName ?? 'this location');
+  }
+  if (categoryFilter === 'uncategorized') {
+    scopes.push('uncategorized items');
+  } else if (hasCategory) {
+    scopes.push(categoryName ?? 'this category');
+  }
+
+  if (hasQuery && scopes.length > 0) {
+    return {
+      title: 'No matching items',
+      message: `No items match “${query}” in ${scopes.join(' and ')}.`,
+    };
+  }
+  if (hasQuery) {
+    return { title: 'No matching items', message: `No items match “${query}”.` };
+  }
   return {
-    title: 'No items in this location',
-    message: `${locationName ?? 'This location'} has no items yet.`,
+    title: 'No matching items',
+    message: `No items found in ${scopes.join(' and ')}.`,
   };
 }
 
@@ -56,6 +97,7 @@ export default function InventoryScreen() {
   const [search, setSearch] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
   const [filter, setFilter] = useState<LocationFilter>('all');
+  const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
   const [items, setItems] = useState<Item[]>([]);
   const [loading, setLoading] = useState(supported);
   const [refreshing, setRefreshing] = useState(false);
@@ -63,18 +105,32 @@ export default function InventoryScreen() {
   const loaded = useRef(false);
   const totals = useInventoryStore((state) => state.items);
   const locations = useInventoryStore((state) => state.locations);
+  const categories = useInventoryStore((state) => state.categories);
   const refresh = useInventoryStore((state) => state.refresh);
   const searchItems = useInventoryStore((state) => state.searchItems);
-  const summary = { items: totals.length, locations: locations.length };
+  const summary = { items: totals.length, locations: locations.length, categories: categories.length };
   const unassignedCount = useMemo(() => countUnassigned(totals), [totals]);
   const locationCounts = useMemo(() => countItemsByLocation(totals), [totals]);
+  const uncategorizedCount = useMemo(() => countUncategorized(totals), [totals]);
+  const categoryCounts = useMemo(() => countItemsByCategory(totals), [totals]);
   const selectedLocation = locations.find((location) => location.id === filter) ?? null;
+  const selectedCategory = categories.find((category) => category.id === categoryFilter) ?? null;
 
   useEffect(() => {
     if (filter !== 'all' && filter !== 'unassigned' && !locations.some((location) => location.id === filter)) {
       setFilter('all');
     }
   }, [filter, locations]);
+
+  useEffect(() => {
+    if (
+      categoryFilter !== 'all' &&
+      categoryFilter !== 'uncategorized' &&
+      !categories.some((category) => category.id === categoryFilter)
+    ) {
+      setCategoryFilter('all');
+    }
+  }, [categoryFilter, categories]);
 
   const load = useCallback(
     async (mode: 'load' | 'refresh') => {
@@ -91,7 +147,9 @@ export default function InventoryScreen() {
       try {
         await refresh();
         const locationId = filter === 'all' ? undefined : filter === 'unassigned' ? null : filter;
-        const nextItems = await searchItems({ search: appliedSearch, locationId });
+        const categoryId =
+          categoryFilter === 'all' ? undefined : categoryFilter === 'uncategorized' ? null : categoryFilter;
+        const nextItems = await searchItems({ search: appliedSearch, locationId, categoryId });
         if (request.current !== current) {
           return;
         }
@@ -110,7 +168,7 @@ export default function InventoryScreen() {
         }
       }
     },
-    [appliedSearch, filter, refresh, searchItems, supported],
+    [appliedSearch, categoryFilter, filter, refresh, searchItems, supported],
   );
 
   useFocusEffect(
@@ -127,14 +185,22 @@ export default function InventoryScreen() {
   );
 
   const locationNames = useMemo(() => new Map(locations.map((location) => [location.id, location.name])), [locations]);
+  const categoryNames = useMemo(() => new Map(categories.map((category) => [category.id, category.name])), [categories]);
   const query = appliedSearch.trim();
-  const filtering = query.length > 0 || filter !== 'all';
-  const emptyCopy = noResultCopy(query, filter, selectedLocation?.name ?? null);
+  const filtering = query.length > 0 || filter !== 'all' || categoryFilter !== 'all';
+  const emptyCopy = noResultCopy(
+    query,
+    filter,
+    selectedLocation?.name ?? null,
+    categoryFilter,
+    selectedCategory?.name ?? null,
+  );
 
   function showAll() {
     setSearch('');
     setAppliedSearch('');
     setFilter('all');
+    setCategoryFilter('all');
   }
 
   const renderItem = useCallback(
@@ -142,10 +208,11 @@ export default function InventoryScreen() {
       <InventoryItemCard
         item={item}
         locationName={item.locationId ? (locationNames.get(item.locationId) ?? null) : null}
+        categoryName={item.categoryId ? (categoryNames.get(item.categoryId) ?? null) : null}
         onPress={() => router.push({ pathname: '/inventory/[id]', params: { id: item.id } })}
       />
     ),
-    [locationNames],
+    [categoryNames, locationNames],
   );
 
   if (!supported) {
@@ -180,7 +247,8 @@ export default function InventoryScreen() {
       />
       <AppText color="muted" variant="caption">
         {summary.items} {summary.items === 1 ? 'item' : 'items'} · {summary.locations}{' '}
-        {summary.locations === 1 ? 'location' : 'locations'}
+        {summary.locations === 1 ? 'location' : 'locations'} · {summary.categories}{' '}
+        {summary.categories === 1 ? 'category' : 'categories'}
       </AppText>
       <View style={[styles.search, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <AppIcon name="search" color={colors.muted} size={iconSize.sm} />
@@ -221,6 +289,32 @@ export default function InventoryScreen() {
               label={location.name}
               selected={filter === location.id}
               onPress={() => setFilter(location.id)}
+            />
+          );
+        })}
+      </ScrollView>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll} contentContainerStyle={styles.filters}>
+        <FilterChip
+          accessibilityLabel={`All categories, ${summary.items} ${summary.items === 1 ? 'item' : 'items'}`}
+          label="All categories"
+          selected={categoryFilter === 'all'}
+          onPress={() => setCategoryFilter('all')}
+        />
+        <FilterChip
+          accessibilityLabel={`Uncategorized, ${uncategorizedCount} ${uncategorizedCount === 1 ? 'item' : 'items'}`}
+          label="Uncategorized"
+          selected={categoryFilter === 'uncategorized'}
+          onPress={() => setCategoryFilter('uncategorized')}
+        />
+        {categories.map((category) => {
+          const count = categoryCounts.get(category.id) ?? 0;
+          return (
+            <FilterChip
+              key={category.id}
+              accessibilityLabel={`${category.name}, ${count} ${count === 1 ? 'item' : 'items'}`}
+              label={category.name}
+              selected={categoryFilter === category.id}
+              onPress={() => setCategoryFilter(category.id)}
             />
           );
         })}

@@ -7,7 +7,7 @@ import { DatabaseError } from '../errors';
 import { foldSearchText, foldedColumnSql } from '../search-fold';
 import type { SqlClient } from '../sql-client';
 
-const itemColumns = 'id, name, quantity, unit, location_id, created_at, updated_at';
+const itemColumns = 'id, name, quantity, unit, location_id, category_id, created_at, updated_at';
 const itemOrder = 'ORDER BY created_at ASC, id ASC';
 
 type ItemRow = {
@@ -16,6 +16,7 @@ type ItemRow = {
   quantity: number;
   unit: string;
   location_id: string | null;
+  category_id: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -44,6 +45,7 @@ function mapItem(row: ItemRow): Item {
     quantity: row.quantity,
     unit: row.unit,
     locationId: row.location_id,
+    categoryId: row.category_id,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   });
@@ -86,12 +88,13 @@ export function createItemRepository(db: SqlClient): ItemRepository {
       return guard('Could not save the item.', async () => {
         const parsed = itemSchema.parse(item);
         await db.runAsync(
-          `INSERT INTO items (${itemColumns}) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO items (${itemColumns}) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
           parsed.id,
           parsed.name,
           parsed.quantity,
           parsed.unit,
           parsed.locationId,
+          parsed.categoryId,
           parsed.createdAt,
           parsed.updatedAt,
         );
@@ -116,12 +119,13 @@ export function createItemRepository(db: SqlClient): ItemRepository {
         const parsed = itemSchema.parse(item);
         const result = await db.runAsync(
           `UPDATE items
-           SET name = ?, quantity = ?, unit = ?, location_id = ?, updated_at = ?
+           SET name = ?, quantity = ?, unit = ?, location_id = ?, category_id = ?, updated_at = ?
            WHERE id = ?`,
           parsed.name,
           parsed.quantity,
           parsed.unit,
           parsed.locationId,
+          parsed.categoryId,
           parsed.updatedAt,
           parsed.id,
         );
@@ -145,6 +149,10 @@ export function createItemRepository(db: SqlClient): ItemRepository {
       const unassigned = query.locationId === null ? 1 : 0;
       const assigned = typeof query.locationId === 'string' ? 1 : 0;
       const locationId = typeof query.locationId === 'string' ? requireUuid(query.locationId) : null;
+      const anyCategory = query.categoryId === undefined ? 1 : 0;
+      const uncategorized = query.categoryId === null ? 1 : 0;
+      const assignedCategory = typeof query.categoryId === 'string' ? 1 : 0;
+      const categoryId = typeof query.categoryId === 'string' ? requireUuid(query.categoryId) : null;
 
       return guard('Could not search items.', async () => {
         const rows = await db.getAllAsync<ItemRow>(
@@ -156,6 +164,11 @@ export function createItemRepository(db: SqlClient): ItemRepository {
                OR (? = 1 AND location_id IS NULL)
                OR (? = 1 AND location_id = ?)
              )
+             AND (
+               ? = 1
+               OR (? = 1 AND category_id IS NULL)
+               OR (? = 1 AND category_id = ?)
+             )
            ${itemOrder}`,
           pattern,
           pattern,
@@ -163,6 +176,10 @@ export function createItemRepository(db: SqlClient): ItemRepository {
           unassigned,
           assigned,
           locationId,
+          anyCategory,
+          uncategorized,
+          assignedCategory,
+          categoryId,
         );
         return rows.map(mapItem);
       });

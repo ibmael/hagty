@@ -9,16 +9,21 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 import { migrate, type Queryable } from '../src/data/migrate.ts';
+import { createCategoryRepository } from '../src/data/repositories/category-repository.ts';
 import { createItemRepository } from '../src/data/repositories/item-repository.ts';
 import { createLocationRepository } from '../src/data/repositories/location-repository.ts';
 import type { SqlBind, SqlClient } from '../src/data/sql-client.ts';
 import {
+  CategoryNotFoundError,
+  DuplicateCategoryError,
+  InvalidCategoryReferenceError,
   InvalidInputError,
   InvalidLocationReferenceError,
   ItemNotFoundError,
   LocationNotFoundError,
 } from '../src/domain/errors.ts';
 import { parseQuantityInput } from '../src/inventory/quantity.ts';
+import { createCategoryService } from '../src/services/category-service.ts';
 import { createItemService } from '../src/services/item-service.ts';
 import { createLocationService } from '../src/services/location-service.ts';
 
@@ -72,6 +77,7 @@ async function setup(path?: string) {
   const sql = client(db);
   await migrate(sql);
   const locations = createLocationRepository(sql);
+  const categories = createCategoryRepository(sql);
   const items = createItemRepository(sql);
   const times = [createdAt, createdAt, createdAt, createdAt, createdAt, updatedAt];
   let tick = 0;
@@ -84,8 +90,9 @@ async function setup(path?: string) {
   const createId = () => `550e8400-e29b-41d4-a716-${String(++sequence).padStart(12, '0')}`;
   return {
     db,
-    items: createItemService({ items, locations, createId, now }),
+    items: createItemService({ items, locations, categories, createId, now }),
     locations: createLocationService({ locations, createId, now }),
+    categories: createCategoryService({ categories, createId, now }),
     itemRepository: items,
   };
 }
@@ -213,6 +220,65 @@ try {
 } finally {
   rmSync(directory, { recursive: true, force: true });
 }
+
+// Category CRUD, duplicate prevention, Arabic/English names, combined filters, and deletion.
+const grains = await app.categories.createCategory({ name: '  Grains  ' });
+const spices = await app.categories.createCategory({ name: 'Spices' });
+const arabicCategory = await app.categories.createCategory({ name: 'بقوليات' });
+assert.equal(grains.name, 'Grains');
+assert.equal(arabicCategory.name, 'بقوليات');
+await assert.rejects(app.categories.createCategory({ name: '  grains  ' }), DuplicateCategoryError);
+await assert.rejects(app.categories.createCategory({ name: '  بقوليات ' }), DuplicateCategoryError);
+await assert.rejects(app.categories.updateCategory(spices.id, { name: 'GRAINS' }), DuplicateCategoryError);
+
+const renamedGrains = await app.categories.updateCategory(grains.id, { name: 'grains' });
+assert.equal(renamedGrains.name, 'grains');
+
+const categorizedItem = await app.items.createItem({
+  name: 'Lentils',
+  quantity: 2,
+  unit: 'kg',
+  locationId: pantry.id,
+  categoryId: grains.id,
+});
+const uncategorizedItem = await app.items.createItem({
+  name: 'Pepper',
+  quantity: 100,
+  unit: 'g',
+  locationId: pantry.id,
+  categoryId: null,
+});
+assert.equal(categorizedItem.categoryId, grains.id);
+assert.equal(uncategorizedItem.categoryId, null);
+
+assert.deepEqual(
+  (await app.items.searchItems({ search: 'lent', locationId: pantry.id, categoryId: grains.id })).map((item) => item.id),
+  [categorizedItem.id],
+);
+assert.deepEqual(
+  (await app.items.searchItems({ locationId: pantry.id, categoryId: null })).map((item) => item.id),
+  [uncategorizedItem.id],
+);
+assert.deepEqual(
+  (await app.items.searchItems({ search: 'lent', locationId: pantry.id, categoryId: spices.id })).map((item) => item.id),
+  [],
+);
+
+await assert.rejects(
+  app.items.createItem({
+    name: 'MissingCat',
+    quantity: 1,
+    unit: 'kg',
+    categoryId: '550e8400-e29b-41d4-a716-446655440099',
+  }),
+  InvalidCategoryReferenceError,
+);
+
+await app.categories.deleteCategory(grains.id);
+const afterCategoryDelete = await app.items.getItem(categorizedItem.id);
+assert.equal(afterCategoryDelete.categoryId, null);
+await assert.rejects(app.categories.getCategory(grains.id), CategoryNotFoundError);
+await assert.rejects(app.categories.deleteCategory(grains.id), CategoryNotFoundError);
 
 app.db.close();
 console.log('Repository and service checks passed against Node SQLite. expo-sqlite was not executed.');

@@ -26,6 +26,7 @@ export default function HomeScreen() {
   const { colors } = useTheme();
   const items = useInventoryStore((state) => state.items);
   const locations = useInventoryStore((state) => state.locations);
+  const categories = useInventoryStore((state) => state.categories);
   const status = useInventoryStore((state) => state.status);
   const error = useInventoryStore((state) => state.error);
   const refresh = useInventoryStore((state) => state.refresh);
@@ -150,6 +151,9 @@ export default function HomeScreen() {
               ) : (
                 data.recent.map((item) => (
                   <InventoryItemCard
+                    categoryName={
+                      item.categoryId ? (categories.find((category) => category.id === item.categoryId)?.name ?? null) : null
+                    }
                     item={item}
                     key={item.id}
                     locationName={item.locationId ? (data.locations.find((location) => location.id === item.locationId)?.name ?? null) : null}

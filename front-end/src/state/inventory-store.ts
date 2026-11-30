@@ -1,5 +1,6 @@
 import { createStore, type StoreApi } from 'zustand';
 
+import type { Category } from '../domain/category';
 import type { Item } from '../domain/item';
 import type { Location } from '../domain/location';
 import type { CreateItemInput, ItemSearch, UpdateItemInput } from '../domain/schemas';
@@ -9,6 +10,7 @@ import type { InventoryServices } from '../services/runtime';
 export type InventoryStoreState = {
   items: Item[];
   locations: Location[];
+  categories: Category[];
   status: 'idle' | 'loading' | 'ready' | 'error';
   error: string | null;
   refresh: () => Promise<void>;
@@ -18,9 +20,13 @@ export type InventoryStoreState = {
   createLocation: (name: string) => Promise<Location>;
   updateLocation: (id: string, name: string) => Promise<Location>;
   deleteLocation: (id: string) => Promise<void>;
+  createCategory: (name: string) => Promise<Category>;
+  updateCategory: (id: string, name: string) => Promise<Category>;
+  deleteCategory: (id: string) => Promise<void>;
   searchItems: (query: ItemSearch) => Promise<Item[]>;
   getItem: (id: string) => Promise<Item>;
   getLocation: (id: string) => Promise<Location>;
+  getCategory: (id: string) => Promise<Category>;
 };
 
 export type InventoryStore = StoreApi<InventoryStoreState>;
@@ -31,6 +37,7 @@ export function createInventoryStore(getServices: () => Promise<InventoryService
   return createStore<InventoryStoreState>((set, get) => ({
     items: [],
     locations: [],
+    categories: [],
     status: 'idle',
     error: null,
     async refresh() {
@@ -40,11 +47,15 @@ export function createInventoryStore(getServices: () => Promise<InventoryService
       }
       try {
         const services = await getServices();
-        const [items, locations] = await Promise.all([services.items.listItems(), services.locations.listLocations()]);
+        const [items, locations, categories] = await Promise.all([
+          services.items.listItems(),
+          services.locations.listLocations(),
+          services.categories.listCategories(),
+        ]);
         if (current !== request) {
           return;
         }
-        set({ items, locations, status: 'ready', error: null });
+        set({ items, locations, categories, status: 'ready', error: null });
       } catch (loadError) {
         if (current !== request) {
           return;
@@ -92,6 +103,23 @@ export function createInventoryStore(getServices: () => Promise<InventoryService
       await services.locations.deleteLocation(id);
       await get().refresh();
     },
+    async createCategory(name) {
+      const services = await getServices();
+      const created = await services.categories.createCategory({ name });
+      await get().refresh();
+      return created;
+    },
+    async updateCategory(id, name) {
+      const services = await getServices();
+      const saved = await services.categories.updateCategory(id, { name });
+      await get().refresh();
+      return saved;
+    },
+    async deleteCategory(id) {
+      const services = await getServices();
+      await services.categories.deleteCategory(id);
+      await get().refresh();
+    },
     async searchItems(query) {
       const services = await getServices();
       return services.items.searchItems(query);
@@ -103,6 +131,10 @@ export function createInventoryStore(getServices: () => Promise<InventoryService
     async getLocation(id) {
       const services = await getServices();
       return services.locations.getLocation(id);
+    },
+    async getCategory(id) {
+      const services = await getServices();
+      return services.categories.getCategory(id);
     },
   }));
 }

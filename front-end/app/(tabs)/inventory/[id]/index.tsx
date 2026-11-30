@@ -22,11 +22,13 @@ export default function ItemDetailsScreen() {
   const itemId = Array.isArray(id) ? id[0] : id;
   const [item, setItem] = useState<Item | null>(null);
   const [locationName, setLocationName] = useState<string | null>(null);
+  const [categoryName, setCategoryName] = useState<string | null>(null);
   const [loading, setLoading] = useState(supported);
   const [error, setError] = useState<string | null>(null);
   const refresh = useInventoryStore((state) => state.refresh);
   const getItem = useInventoryStore((state) => state.getItem);
   const getLocation = useInventoryStore((state) => state.getLocation);
+  const getCategory = useInventoryStore((state) => state.getCategory);
   const deleteItem = useInventoryStore((state) => state.deleteItem);
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -50,11 +52,20 @@ export default function ItemDetailsScreen() {
             place = null;
           }
         }
+        let category: string | null = null;
+        if (next.categoryId) {
+          try {
+            category = (await getCategory(next.categoryId)).name;
+          } catch {
+            category = null;
+          }
+        }
         if (!active) {
           return;
         }
         setItem(next);
         setLocationName(place);
+        setCategoryName(category);
         setError(null);
       })
       .catch((loadError: unknown) => {
@@ -71,7 +82,7 @@ export default function ItemDetailsScreen() {
     return () => {
       active = false;
     };
-  }, [getItem, getLocation, itemId, refresh, supported]);
+  }, [getCategory, getItem, getLocation, itemId, refresh, supported]);
 
   useFocusEffect(load);
 
@@ -141,6 +152,7 @@ export default function ItemDetailsScreen() {
         </AppText>
         <View style={[styles.block, { borderColor: colors.border }]}>
           <Detail label="Location" value={locationName ?? 'Unassigned'} />
+          <Detail label="Category" value={categoryName ?? 'Uncategorized'} />
           <Detail label="Added" value={formatTimestamp(item.createdAt)} />
           <Detail label="Updated" value={formatTimestamp(item.updatedAt)} />
         </View>

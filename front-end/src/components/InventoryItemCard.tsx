@@ -11,16 +11,23 @@ import { AppText } from './AppText';
 type InventoryItemCardProps = {
   item: Item;
   locationName: string | null;
+  categoryName?: string | null;
   onPress: () => void;
 };
 
-export const InventoryItemCard = memo(function InventoryItemCard({ item, locationName, onPress }: InventoryItemCardProps) {
+export const InventoryItemCard = memo(function InventoryItemCard({
+  item,
+  locationName,
+  categoryName = null,
+  onPress,
+}: InventoryItemCardProps) {
   const { colors } = useTheme();
   const place = locationName ?? 'Unassigned';
+  const meta = categoryName ? `${place} · ${categoryName}` : place;
   return (
     <AnimatedPressable
       accessibilityRole="button"
-      accessibilityLabel={`${item.name}, ${item.quantity} ${item.unit}, ${place}`}
+      accessibilityLabel={`${item.name}, ${item.quantity} ${item.unit}, ${meta}`}
       onPress={onPress}
       style={styles.row}>
       <View style={[styles.mark, { backgroundColor: colors.accentSurface }]}>
@@ -31,7 +38,7 @@ export const InventoryItemCard = memo(function InventoryItemCard({ item, locatio
           {item.name}
         </AppText>
         <AppText color="muted" numberOfLines={1} variant="caption">
-          {place}
+          {meta}
         </AppText>
       </View>
       <AppText style={styles.quantity} variant="label">

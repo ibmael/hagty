@@ -1,6 +1,6 @@
 import { DatabaseError } from './errors';
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export const DATABASE_NAME = 'hagty.db';
 
@@ -24,6 +24,20 @@ CREATE TABLE items (
 CREATE INDEX idx_items_location_id ON items(location_id);
 `;
 
+export const MIGRATION_V2_SQL = `
+CREATE TABLE categories (
+  id TEXT PRIMARY KEY NOT NULL,
+  name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+  created_at TEXT NOT NULL
+);
+
+CREATE UNIQUE INDEX idx_categories_name_unique ON categories(lower(trim(name)));
+
+ALTER TABLE items ADD COLUMN category_id TEXT REFERENCES categories(id) ON DELETE SET NULL;
+
+CREATE INDEX idx_items_category_id ON items(category_id);
+`;
+
 export type MigrationPlan = 'current' | 'migrate';
 
 export function planMigration(current: number): MigrationPlan {
@@ -41,7 +55,7 @@ export function planMigration(current: number): MigrationPlan {
     return 'current';
   }
 
-  if (current === 0) {
+  if (current >= 0 && current < SCHEMA_VERSION) {
     return 'migrate';
   }
 

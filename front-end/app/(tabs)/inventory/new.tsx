@@ -15,6 +15,7 @@ export default function AddItemScreen() {
   const supported = isDatabaseSupported();
   const showToast = useToast();
   const locations = useInventoryStore((state) => state.locations);
+  const categories = useInventoryStore((state) => state.categories);
   const status = useInventoryStore((state) => state.status);
   const storeError = useInventoryStore((state) => state.error);
   const refresh = useInventoryStore((state) => state.refresh);
@@ -80,8 +81,9 @@ export default function AddItemScreen() {
     <ScreenContainer edges={['top', 'left', 'right', 'bottom']}>
       <ScreenHeader title="Add item" variant="nested" />
       <InventoryForm
-        initialValues={{ name: '', quantity: '', unit: '', locationId: null }}
+        initialValues={{ name: '', quantity: '', unit: '', locationId: null, categoryId: null }}
         locations={locations}
+        categories={categories}
         submitLabel="Save item"
         saving={saving}
         formError={formError}

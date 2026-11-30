@@ -12,6 +12,7 @@ import {
   PencilSimple,
   Plus,
   Sun,
+  Tag,
   Trash,
   WarningCircle,
   X,
@@ -33,6 +34,7 @@ const icons = {
   search: MagnifyingGlass,
   sun: Sun,
   system: CircleHalf,
+  tag: Tag,
   trash: Trash,
   warning: WarningCircle,
 } as const;

@@ -6,6 +6,8 @@ export { AppInput, type AppInputProps } from './AppInput';
 export { AppText, type AppTextProps } from './AppText';
 export { BrandMark } from './BrandMark';
 export { BrandReveal } from './BrandReveal';
+export { CategoryForm } from './CategoryForm';
+export { CategorySelector, type CategoryOption } from './CategorySelector';
 export { ConfirmDialog } from './ConfirmDialog';
 export { CustomTabBar } from './CustomTabBar';
 export { DatabaseGate } from './DatabaseGate';

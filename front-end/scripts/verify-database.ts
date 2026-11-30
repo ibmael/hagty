@@ -5,12 +5,13 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 
-import { itemSchema, locationSchema, quantitySchema, uuidSchema } from '../src/domain/schemas.ts';
+import { categorySchema, itemSchema, locationSchema, quantitySchema, uuidSchema } from '../src/domain/schemas.ts';
 import { migrate, type Queryable } from '../src/data/migrate.ts';
 import { INITIAL_MIGRATION_SQL, SCHEMA_VERSION, planMigration } from '../src/data/migration-sql.ts';
 
 const locationId = '550e8400-e29b-41d4-a716-446655440000';
 const itemId = '550e8400-e29b-41d4-a716-446655440001';
+const categoryId = '550e8400-e29b-41d4-a716-446655440010';
 const timestamp = '2026-11-30T14:43:00.000Z';
 
 function wrap(db: DatabaseSync): Queryable {
@@ -57,23 +58,47 @@ function expectSqlFailure(db: DatabaseSync, sql: string, params: readonly (strin
 
 planMigration(1);
 assert.equal(planMigration(0), 'migrate');
+assert.equal(planMigration(1), 'migrate');
 assert.equal(planMigration(SCHEMA_VERSION), 'current');
-assert.throws(() => planMigration(2), /newer than this app supports/);
+assert.throws(() => planMigration(SCHEMA_VERSION + 1), /newer than this app supports/);
 assert.throws(() => planMigration(-1), /Invalid database schema version/);
 
 const fresh = await migratedDatabase();
 const version = fresh.prepare('PRAGMA user_version').get() as { user_version: number };
-assert.equal(version.user_version, 1);
-assert.deepEqual(tableNames(fresh), ['items', 'locations']);
+assert.equal(version.user_version, SCHEMA_VERSION);
+assert.deepEqual(tableNames(fresh), ['categories', 'items', 'locations']);
 const index = fresh
   .prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_items_location_id'")
   .get() as { name: string } | undefined;
 assert.equal(index?.name, 'idx_items_location_id');
+const categoryIndex = fresh
+  .prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_items_category_id'")
+  .get() as { name: string } | undefined;
+assert.equal(categoryIndex?.name, 'idx_items_category_id');
 await migrate(wrap(fresh));
-assert.equal((fresh.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 1);
+assert.equal((fresh.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, SCHEMA_VERSION);
+
+// Upgrade from v1 to v2 preserves existing data.
+const v1Db = new DatabaseSync(':memory:');
+v1Db.exec('PRAGMA foreign_keys = ON');
+v1Db.exec(INITIAL_MIGRATION_SQL);
+v1Db.exec('PRAGMA user_version = 1');
+v1Db.prepare('INSERT INTO locations (id, name, created_at) VALUES (?, ?, ?)').run(locationId, 'Pantry', timestamp);
+v1Db.prepare(
+  'INSERT INTO items (id, name, quantity, unit, location_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+).run(itemId, 'Rice', 2, 'kg', locationId, timestamp, timestamp);
+await migrate(wrap(v1Db));
+assert.equal((v1Db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 2);
+assert.deepEqual(tableNames(v1Db), ['categories', 'items', 'locations']);
+const upgradedItem = v1Db
+  .prepare('SELECT id, name, location_id, category_id FROM items WHERE id = ?')
+  .get(itemId) as { id: string; name: string; location_id: string | null; category_id: string | null };
+assert.equal(upgradedItem.name, 'Rice');
+assert.equal(upgradedItem.location_id, locationId);
+assert.equal(upgradedItem.category_id, null);
 
 const newer = new DatabaseSync(':memory:');
-newer.exec('PRAGMA user_version = 2');
+newer.exec(`PRAGMA user_version = ${SCHEMA_VERSION + 1}`);
 await assert.rejects(migrate(wrap(newer)), /newer than this app supports/);
 assert.deepEqual(tableNames(newer), []);
 
@@ -125,30 +150,51 @@ await assert.rejects(migrate(failing), /migration statement failed/);
 
 const db = await migratedDatabase();
 db.prepare('INSERT INTO locations (id, name, created_at) VALUES (?, ?, ?)').run(locationId, 'Pantry', timestamp);
+db.prepare('INSERT INTO categories (id, name, created_at) VALUES (?, ?, ?)').run(categoryId, 'Grains', timestamp);
 db.prepare(
-  'INSERT INTO items (id, name, quantity, unit, location_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-).run(itemId, 'Rice', 1.5, 'kg', locationId, timestamp, timestamp);
+  'INSERT INTO items (id, name, quantity, unit, location_id, category_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+).run(itemId, 'Rice', 1.5, 'kg', locationId, categoryId, timestamp, timestamp);
 
 expectSqlFailure(
   db,
-  'INSERT INTO items (id, name, quantity, unit, location_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-  ['550e8400-e29b-41d4-a716-446655440002', 'Bad', -1, 'kg', null, timestamp, timestamp],
+  'INSERT INTO items (id, name, quantity, unit, location_id, category_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+  ['550e8400-e29b-41d4-a716-446655440002', 'Bad', -1, 'kg', null, null, timestamp, timestamp],
 );
 expectSqlFailure(
   db,
-  'INSERT INTO items (id, name, quantity, unit, location_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-  ['550e8400-e29b-41d4-a716-446655440003', 'Orphan', 1, 'kg', '550e8400-e29b-41d4-a716-446655440099', timestamp, timestamp],
+  'INSERT INTO items (id, name, quantity, unit, location_id, category_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+  ['550e8400-e29b-41d4-a716-446655440003', 'Orphan', 1, 'kg', '550e8400-e29b-41d4-a716-446655440099', null, timestamp, timestamp],
+);
+expectSqlFailure(
+  db,
+  'INSERT INTO items (id, name, quantity, unit, location_id, category_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+  ['550e8400-e29b-41d4-a716-446655440005', 'OrphanCat', 1, 'kg', null, '550e8400-e29b-41d4-a716-446655440099', timestamp, timestamp],
 );
 expectSqlFailure(db, 'INSERT INTO locations (id, name, created_at) VALUES (?, ?, ?)', [
   '550e8400-e29b-41d4-a716-446655440004',
   '   ',
   timestamp,
 ]);
+expectSqlFailure(db, 'INSERT INTO categories (id, name, created_at) VALUES (?, ?, ?)', [
+  '550e8400-e29b-41d4-a716-446655440011',
+  '   ',
+  timestamp,
+]);
+expectSqlFailure(db, 'INSERT INTO categories (id, name, created_at) VALUES (?, ?, ?)', [
+  '550e8400-e29b-41d4-a716-446655440012',
+  '  grains  ',
+  timestamp,
+]);
 
 db.prepare('DELETE FROM locations WHERE id = ?').run(locationId);
-const item = db.prepare('SELECT location_id FROM items WHERE id = ?').get(itemId) as { location_id: string | null };
+db.prepare('DELETE FROM categories WHERE id = ?').run(categoryId);
+const item = db
+  .prepare('SELECT location_id, category_id FROM items WHERE id = ?')
+  .get(itemId) as { location_id: string | null; category_id: string | null };
 assert.equal(item.location_id, null);
+assert.equal(item.category_id, null);
 assert.equal((db.prepare('SELECT count(*) AS count FROM locations').get() as { count: number }).count, 0);
+assert.equal((db.prepare('SELECT count(*) AS count FROM categories').get() as { count: number }).count, 0);
 
 assert.equal(uuidSchema.safeParse('not-a-uuid').success, false);
 assert.equal(quantitySchema.safeParse(Number.NaN).success, false);
@@ -157,6 +203,8 @@ assert.equal(quantitySchema.safeParse(-0.1).success, false);
 assert.equal(quantitySchema.safeParse(0).success, true);
 assert.equal(locationSchema.safeParse({ id: locationId, name: '  Pantry  ', createdAt: timestamp }).data?.name, 'Pantry');
 assert.equal(locationSchema.safeParse({ id: locationId, name: '   ', createdAt: timestamp }).success, false);
+assert.equal(categorySchema.safeParse({ id: categoryId, name: '  Grains  ', createdAt: timestamp }).data?.name, 'Grains');
+assert.equal(categorySchema.safeParse({ id: categoryId, name: '   ', createdAt: timestamp }).success, false);
 assert.equal(
   itemSchema.safeParse({
     id: itemId,
@@ -164,6 +212,7 @@ assert.equal(
     quantity: 1.5,
     unit: 'kg',
     locationId: null,
+    categoryId: null,
     createdAt: timestamp,
     updatedAt: '2026-11-30T14:43:00.000+02:00',
   }).success,

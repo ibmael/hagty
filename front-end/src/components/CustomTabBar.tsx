@@ -13,6 +13,7 @@ const tabIcons: Record<string, AppIconName> = {
   index: 'home',
   inventory: 'archive',
   locations: 'location',
+  categories: 'tag',
 };
 
 export function CustomTabBar({ state, descriptors, emitter, navigateToTab, insets }: BottomTabBarProps) {

@@ -38,6 +38,7 @@ export default function LocationDetailsScreen() {
   const [loading, setLoading] = useState(supported);
   const [error, setError] = useState<string | null>(null);
   const refresh = useInventoryStore((state) => state.refresh);
+  const categories = useInventoryStore((state) => state.categories);
   const getLocation = useInventoryStore((state) => state.getLocation);
   const searchItems = useInventoryStore((state) => state.searchItems);
   const deleteLocation = useInventoryStore((state) => state.deleteLocation);
@@ -143,6 +144,9 @@ export default function LocationDetailsScreen() {
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => (
           <InventoryItemCard
+            categoryName={
+              item.categoryId ? (categories.find((category) => category.id === item.categoryId)?.name ?? null) : null
+            }
             item={item}
             locationName={location.name}
             onPress={() => router.push({ pathname: '/inventory/[id]', params: { id: item.id } })}
