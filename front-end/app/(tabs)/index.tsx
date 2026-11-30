@@ -100,7 +100,7 @@ export default function HomeScreen() {
             <AnimatedPressable
               accessibilityLabel={`${item.name}, ${count} ${count === 1 ? 'item' : 'items'}`}
               accessibilityRole="button"
-              onPress={() => router.push({ pathname: '/locations/[id]/index', params: { id: item.id } })}
+              onPress={() => router.push({ pathname: '/locations/[id]', params: { id: item.id } })}
               style={styles.row}>
               <View style={[styles.mark, { backgroundColor: colors.accentSurface }]}>
                 <AppIcon color={colors.primary} name="location" size={iconSize.sm} />

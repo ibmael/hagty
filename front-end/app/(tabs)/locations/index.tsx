@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 
 import {
   AnimatedPressable,
@@ -60,7 +60,7 @@ export default function LocationsScreen() {
   );
 
   const addAction = (
-    <Pressable
+    <AnimatedPressable
       accessibilityLabel="Add location"
       accessibilityRole="button"
       onPress={() => router.push('/locations/new')}
@@ -68,7 +68,7 @@ export default function LocationsScreen() {
       <AppText color="primary" variant="label">
         Add
       </AppText>
-    </Pressable>
+    </AnimatedPressable>
   );
 
   if (!supported) {
@@ -101,7 +101,7 @@ export default function LocationsScreen() {
             <AnimatedPressable
               accessibilityLabel={`${item.name}, ${count} ${count === 1 ? 'item' : 'items'}`}
               accessibilityRole="button"
-              onPress={() => router.push({ pathname: '/locations/[id]/index', params: { id: item.id } })}
+              onPress={() => router.push({ pathname: '/locations/[id]', params: { id: item.id } })}
               style={styles.row}>
               <View style={[styles.mark, { backgroundColor: colors.accentSurface }]}>
                 <AppIcon color={colors.primary} name="location" size={iconSize.sm} />

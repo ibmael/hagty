@@ -49,7 +49,7 @@ Screens read and write through `useInventoryStore`. The store reloads items and 
 | `/locations/[id]` | Location details, items, and delete |
 | `/locations/[id]/edit` | Rename location |
 
-The Inventory and Locations tabs each own a stack, so create, details, and edit are not extra tabs. Lists reload when they gain focus. Search requests ignore older responses. The inventory summary uses the unfiltered item list. Web shows that local storage is unavailable and does not open the database.
+The Inventory and Locations tabs each own a stack, so create, details, and edit are not extra tabs. Lists reload when they gain focus. Search requests ignore older responses. Item search folds Arabic and Latin text in the query, then SQLite still applies `LIKE`. The inventory summary uses the unfiltered item list. A removed location filter returns to All. Web shows that local storage is unavailable and does not open the database.
 
 Theme, type, icons, motion, and splash behavior are documented in `docs/DESIGN.md`. Screens read colors from `useTheme()`. The theme preference is stored with AsyncStorage and does not change the SQLite schema.
 

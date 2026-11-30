@@ -137,6 +137,20 @@ assert.deepEqual(inFridge.map((item) => item.id), [rice.id]);
 const literalPercent = await app.items.searchItems({ search: '100%' });
 assert.deepEqual(literalPercent.map((item) => item.id), [percent.id]);
 assert.equal(other.name, '100X');
+assert.deepEqual((await app.items.searchItems({ search: 'RICE' })).map((item) => item.id), [rice.id]);
+
+const kitchen = await app.locations.createLocation({ name: 'مطبخ' });
+const arabicRice = await app.items.createItem({ name: 'أَرْز', quantity: 1, unit: 'كجم', locationId: kitchen.id });
+const water = await app.items.createItem({ name: 'مياه', quantity: 1, unit: 'لتر', locationId: kitchen.id });
+const cafe = await app.items.createItem({ name: 'Café', quantity: 1, unit: 'cup', locationId: kitchen.id });
+const oil = await app.items.createItem({ name: 'Olive  oil', quantity: 1, unit: 'bottle', locationId: kitchen.id });
+assert.deepEqual((await app.items.searchItems({ search: 'ارز' })).map((item) => item.id), [arabicRice.id]);
+assert.deepEqual((await app.items.searchItems({ search: 'أرز' })).map((item) => item.id), [arabicRice.id]);
+assert.deepEqual((await app.items.searchItems({ search: 'مياة' })).map((item) => item.id), [water.id]);
+assert.deepEqual((await app.items.searchItems({ search: 'CAFE' })).map((item) => item.id), [cafe.id]);
+assert.deepEqual((await app.items.searchItems({ search: 'olive oil' })).map((item) => item.id), [oil.id]);
+assert.deepEqual((await app.items.searchItems({ search: 'ارز', locationId: fridge.id })).map((item) => item.id), []);
+assert.deepEqual((await app.items.searchItems({ search: 'ارز', locationId: kitchen.id })).map((item) => item.id), [arabicRice.id]);
 
 await app.locations.deleteLocation(fridge.id);
 const kept = await app.items.getItem(rice.id);

@@ -177,7 +177,7 @@ Repositories:
 
 `delete` on a location removes only that location. SQLite `ON DELETE SET NULL` clears `items.location_id`. The repository does not delete those items.
 
-Lists and search use `ORDER BY created_at ASC, id ASC`. Search matches a trimmed item name with `LIKE`, and `%`, `_`, and `\` are literal. Blank search text applies no name filter. `locationId: null` returns items with no location. An omitted `locationId` does not filter by location.
+Lists and search use `ORDER BY created_at ASC, id ASC`. Search matches an item name with `LIKE`. The query and the stored name are folded the same way: ASCII case, common Latin accents, Arabic diacritics, alef variants, `ة`/`ه`, `ى`/`ي`, tatweel, and repeated spaces. `%`, `_`, and `\` stay literal. Blank search text applies no name filter. `locationId: null` returns items with no location. An omitted `locationId` does not filter by location. Folding does not change the stored text or the schema.
 
 Services in `front-end/src/services/` validate input, create ids and UTC timestamps, and call repositories. Missing items and locations throw `ItemNotFoundError` or `LocationNotFoundError`. A missing location reference throws `InvalidLocationReferenceError`. Invalid input throws `InvalidInputError`. SQLite failures throw `DatabaseError` with a short message and the original error as `cause`.
 

@@ -1,19 +1,22 @@
 import { useState } from 'react';
 import { StyleSheet, TextInput, type TextInputProps } from 'react-native';
 
-import { radius, spacing, typographyStyle, useTheme } from '@/src/theme';
+import { radius, scriptForText, spacing, typographyStyle, useTheme, writingDirectionFor } from '@/src/theme';
 
 export type AppInputProps = TextInputProps & {
   accessibilityLabel: string;
 };
 
-export function AppInput({ style, onFocus, onBlur, ...rest }: AppInputProps) {
+export function AppInput({ style, onFocus, onBlur, value, ...rest }: AppInputProps) {
   const { colors } = useTheme();
   const [focused, setFocused] = useState(false);
+  const text = typeof value === 'string' ? value : '';
+  const direction = writingDirectionFor(text);
   return (
     <TextInput
       placeholderTextColor={colors.muted}
       selectionColor={colors.primary}
+      value={value}
       onFocus={(event) => {
         setFocused(true);
         onFocus?.(event);
@@ -24,11 +27,13 @@ export function AppInput({ style, onFocus, onBlur, ...rest }: AppInputProps) {
       }}
       style={[
         styles.input,
-        typographyStyle('body'),
+        typographyStyle('body', scriptForText(text)),
         {
           color: colors.text,
           backgroundColor: colors.surface,
           borderColor: focused ? colors.primary : colors.border,
+          writingDirection: direction,
+          ...(direction === 'rtl' ? { textAlign: 'right' as const } : null),
         },
         style,
       ]}

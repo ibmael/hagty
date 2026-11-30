@@ -4,6 +4,7 @@ import { InvalidInputError } from '../../domain/errors';
 import type { Item } from '../../domain/item';
 import { itemSchema, uuidSchema, type ItemSearch } from '../../domain/schemas';
 import { DatabaseError } from '../errors';
+import { foldSearchText, foldedColumnSql } from '../search-fold';
 import type { SqlClient } from '../sql-client';
 
 const itemColumns = 'id, name, quantity, unit, location_id, created_at, updated_at';
@@ -61,7 +62,7 @@ function normalizeSearch(search: string | undefined): string | null {
 }
 
 function likePattern(search: string): string {
-  const escaped = search.toLowerCase().replace(/[\\%_]/g, (character) => `\\${character}`);
+  const escaped = foldSearchText(search).replace(/[\\%_]/g, (character) => `\\${character}`);
   return `%${escaped}%`;
 }
 
@@ -149,7 +150,7 @@ export function createItemRepository(db: SqlClient): ItemRepository {
         const rows = await db.getAllAsync<ItemRow>(
           `SELECT ${itemColumns}
            FROM items
-           WHERE (? IS NULL OR lower(name) LIKE ? ESCAPE '\\')
+           WHERE (? IS NULL OR ${foldedColumnSql('name')} LIKE ? ESCAPE '\\')
              AND (
                ? = 1
                OR (? = 1 AND location_id IS NULL)

@@ -24,6 +24,6 @@ Light and dark palettes, Manrope and Cairo, and the provisional brand mark are s
 
 ## Status
 
-Phase 4 Zustand state is implemented in `front-end/`. SQLite remains the source of truth.
+Phase 5 search, filters, empty states, and polish are implemented in `front-end/`. SQLite remains the source of truth.
 
 See `docs/ROADMAP.md`, `docs/ARCHITECTURE.md`, `docs/DESIGN.md`, and `docs/DATABASE.md`.

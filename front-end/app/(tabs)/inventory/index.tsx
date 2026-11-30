@@ -1,8 +1,9 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 import {
+  AnimatedPressable,
   AppIcon,
   AppInput,
   AppText,
@@ -18,12 +19,35 @@ import {
 import { isDatabaseSupported } from '@/src/data/database';
 import type { Item } from '@/src/domain/item';
 import { errorMessage } from '@/src/inventory/format';
+import { countItemsByLocation, countUnassigned } from '@/src/inventory/summary';
 import { useInventoryStore } from '@/src/state';
-import { spacing, useTheme } from '@/src/theme';
+import { radius, spacing, useTheme } from '@/src/theme';
 
 type LocationFilter = 'all' | 'unassigned' | string;
 
 const unavailable = 'Local inventory storage is not available in the browser.';
+
+function noResultCopy(query: string, filter: LocationFilter, locationName: string | null): { title: string; message: string } {
+  if (query.length > 0 && filter === 'unassigned') {
+    return { title: 'No matching items', message: `No unassigned items match “${query}”.` };
+  }
+  if (query.length > 0 && filter !== 'all') {
+    return {
+      title: 'No matching items',
+      message: `No items match “${query}” in ${locationName ?? 'this location'}.`,
+    };
+  }
+  if (query.length > 0) {
+    return { title: 'No matching items', message: `No items match “${query}”.` };
+  }
+  if (filter === 'unassigned') {
+    return { title: 'No unassigned items', message: 'Every item is assigned to a location.' };
+  }
+  return {
+    title: 'No items in this location',
+    message: `${locationName ?? 'This location'} has no items yet.`,
+  };
+}
 
 export default function InventoryScreen() {
   const supported = isDatabaseSupported();
@@ -42,6 +66,15 @@ export default function InventoryScreen() {
   const refresh = useInventoryStore((state) => state.refresh);
   const searchItems = useInventoryStore((state) => state.searchItems);
   const summary = { items: totals.length, locations: locations.length };
+  const unassignedCount = useMemo(() => countUnassigned(totals), [totals]);
+  const locationCounts = useMemo(() => countItemsByLocation(totals), [totals]);
+  const selectedLocation = locations.find((location) => location.id === filter) ?? null;
+
+  useEffect(() => {
+    if (filter !== 'all' && filter !== 'unassigned' && !locations.some((location) => location.id === filter)) {
+      setFilter('all');
+    }
+  }, [filter, locations]);
 
   const load = useCallback(
     async (mode: 'load' | 'refresh') => {
@@ -94,7 +127,15 @@ export default function InventoryScreen() {
   );
 
   const locationNames = useMemo(() => new Map(locations.map((location) => [location.id, location.name])), [locations]);
-  const filtering = appliedSearch.trim().length > 0 || filter !== 'all';
+  const query = appliedSearch.trim();
+  const filtering = query.length > 0 || filter !== 'all';
+  const emptyCopy = noResultCopy(query, filter, selectedLocation?.name ?? null);
+
+  function showAll() {
+    setSearch('');
+    setAppliedSearch('');
+    setFilter('all');
+  }
 
   const renderItem = useCallback(
     ({ item }: { item: Item }) => (
@@ -113,11 +154,11 @@ export default function InventoryScreen() {
         <ScreenHeader
           title="Inventory"
           action={
-            <Pressable accessibilityRole="button" accessibilityLabel="Add item" onPress={() => router.push('/inventory/new')} style={styles.add}>
+            <AnimatedPressable accessibilityRole="button" accessibilityLabel="Add item" onPress={() => router.push('/inventory/new')} style={styles.add}>
               <AppText color="primary" variant="label">
                 Add
               </AppText>
-            </Pressable>
+            </AnimatedPressable>
           }
         />
         <EmptyState title="Inventory unavailable" message={unavailable} />
@@ -130,11 +171,11 @@ export default function InventoryScreen() {
       <ScreenHeader
         title="Inventory"
         action={
-          <Pressable accessibilityRole="button" accessibilityLabel="Add item" onPress={() => router.push('/inventory/new')} style={styles.add}>
+          <AnimatedPressable accessibilityRole="button" accessibilityLabel="Add item" onPress={() => router.push('/inventory/new')} style={styles.add}>
             <AppText color="primary" variant="label">
               Add
             </AppText>
-          </Pressable>
+          </AnimatedPressable>
         }
       />
       <AppText color="muted" variant="caption">
@@ -153,22 +194,36 @@ export default function InventoryScreen() {
           style={styles.searchInput}
         />
         {search.length > 0 ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setSearch('')} style={styles.clear}>
+          <AnimatedPressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setSearch('')} style={styles.clear}>
             <AppIcon name="clear" color={colors.muted} size={iconSize.sm} />
-          </Pressable>
+          </AnimatedPressable>
         ) : null}
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll} contentContainerStyle={styles.filters}>
-        <FilterChip label="All" selected={filter === 'all'} onPress={() => setFilter('all')} />
-        <FilterChip label="Unassigned" selected={filter === 'unassigned'} onPress={() => setFilter('unassigned')} />
-        {locations.map((location) => (
-          <FilterChip
-            key={location.id}
-            label={location.name}
-            selected={filter === location.id}
-            onPress={() => setFilter(location.id)}
-          />
-        ))}
+        <FilterChip
+          accessibilityLabel={`All, ${summary.items} ${summary.items === 1 ? 'item' : 'items'}`}
+          label="All"
+          selected={filter === 'all'}
+          onPress={() => setFilter('all')}
+        />
+        <FilterChip
+          accessibilityLabel={`Unassigned, ${unassignedCount} ${unassignedCount === 1 ? 'item' : 'items'}`}
+          label="Unassigned"
+          selected={filter === 'unassigned'}
+          onPress={() => setFilter('unassigned')}
+        />
+        {locations.map((location) => {
+          const count = locationCounts.get(location.id) ?? 0;
+          return (
+            <FilterChip
+              key={location.id}
+              accessibilityLabel={`${location.name}, ${count} ${count === 1 ? 'item' : 'items'}`}
+              label={location.name}
+              selected={filter === location.id}
+              onPress={() => setFilter(location.id)}
+            />
+          );
+        })}
       </ScrollView>
       <FlatList
         style={styles.flex}
@@ -207,8 +262,10 @@ export default function InventoryScreen() {
             <ErrorState message={error} onRetry={() => void load('load')} />
           ) : (
             <EmptyState
-              title={filtering ? 'No matching items' : 'No items yet'}
-              message={filtering ? 'Try another search or location filter.' : 'Add an item to start your inventory.'}
+              title={filtering ? emptyCopy.title : 'No items yet'}
+              message={filtering ? emptyCopy.message : 'Add an item to start your inventory.'}
+              actionLabel={filtering ? 'Show all items' : undefined}
+              onAction={filtering ? showAll : undefined}
             />
           )
         }
@@ -252,7 +309,7 @@ const styles = StyleSheet.create({
   search: {
     minHeight: 48,
     borderWidth: 1,
-    borderRadius: 8,
+    borderRadius: radius.sm,
     paddingHorizontal: spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
