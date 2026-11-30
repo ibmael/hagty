@@ -246,9 +246,9 @@ front-end/src/components/DatabaseGate.tsx
 
 `database.ts` opens the connection and applies pragmas. `migrate.ts` runs versioned SQL. Repositories are the only callers of table SQL. `front-end/scripts/verify-database.ts` checks that SQL with Node.js `node:sqlite`.
 
-## Out of scope
+## Out of scope for schema version 1
 
-No tables or columns for consumption history, undo, expiration, categories, shopping lists, authentication, cloud sync, or user accounts.
+Schema version 1 stores locations and items only. Categories, consumption, restock, activity history, undo, receipt import, expiry, low stock, shopping lists, expenses, barcodes, images, and notifications are Phases 7–13. They need their own approved migrations. Authentication and cloud sync are paused with Phase 6 and are not part of this schema.
 
 ## Extensibility
 

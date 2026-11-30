@@ -1,12 +1,18 @@
 # Visual identity
 
-Phase 3.2.1 applies a light and dark Hagty interface to the existing inventory screens. The home dashboard, location management, and later product features are unchanged.
+The interface below is the current baseline. It is not a mandatory final design. Phase 15 is the complete UI/UX redesign and branding. That work, or an earlier redesign that is explicitly approved, may replace the colors, typography, icons, branding, layouts, components, navigation, and animations.
 
-The brand mark is provisional: a rounded square with two horizontal shelves. `BrandMark` draws it in the app. `assets/images/splash-mark-light.png` and `splash-mark-dark.png` are the native splash images. The launcher icon is still the Expo template asset until a final mark is approved.
+These stay in place through a visual change:
 
-## Theme
+- System, light, and dark themes. The first launch follows the system scheme. The choice is stored in AsyncStorage under `hagty.theme`, outside SQLite.
+- Arabic and English text, including mixed item names.
+- Accessible contrast, labels, font scaling, and reduced motion.
+- Responsive layouts and safe areas.
+- Inventory behavior. Totals come from the unfiltered item list. Search results do not change that count.
 
-`HagtyThemeProvider` resolves `system`, `light`, or `dark`. The first launch uses the system scheme. The choice is stored in AsyncStorage under `hagty.theme`, outside SQLite, so schema version 1 stays unchanged.
+## Current baseline
+
+`HagtyThemeProvider` resolves `system`, `light`, or `dark`. Screens read colors from `useTheme()`.
 
 | Token | Light | Dark |
 | --- | --- | --- |
@@ -22,54 +28,37 @@ The brand mark is provisional: a rounded square with two horizontal shelves. `Br
 | Danger | `#C94040` | `#F07171` |
 | Warning | `#8A5A12` | `#F3B95F` |
 
-Screens use `useTheme()`. Status bar style follows the resolved mode. On Android, `expo-navigation-bar` sets the button style. Android 15 edge-to-edge does not provide a reliable navigation-bar background color. Theme color changes swap immediately. There is no cross-fade of every surface.
+Latin text uses Manrope. Text that contains Arabic (`U+0600`–`U+06FF`) uses Cairo. Weights in use are 400, 500, 600, and 700. The current scale is display, title, heading, body, label, caption, and numeric. Numeric text uses tabular figures. `writingDirection` follows the string: Arabic, Latin, or mixed.
 
-Appearance is a stack screen at `/settings`, opened from Home. It is not a tab.
+Icons go through `AppIcon` and currently use Phosphor. `expo-symbols` is still installed from the Expo template and is not used by screens.
 
-## Typography
+`BrandMark` draws a provisional rounded square. `assets/images/splash-mark-light.png` and `splash-mark-dark.png` are the native splash images. The launcher icon is still the Expo template asset.
 
-Manrope is used for Latin text and Cairo for any string that contains Arabic (`U+0600`–`U+06FF`). Weights are 400, 500, 600, and 700, loaded with `expo-font` from `@expo-google-fonts/manrope` and `@expo-google-fonts/cairo`.
+Motion tokens live in `src/theme/motion.ts`. The current app uses Reanimated for press scale, the tab indicator, skeleton pulse, the startup wordmark, and toast entrance. Stack transitions come from React Navigation. Dialogs use a fade, or no animation when reduced motion is on. Haptics fire for a saved item, an updated item, a confirmed delete, and a tab change. Unsupported platforms ignore haptic errors.
 
-The scale is display, title, heading, body, label, caption, and numeric. Numeric text uses tabular figures. `writingDirection` is `auto`. The app layout stays left-to-right while the interface language is English.
+Shared UI currently includes `ThemeProvider`, `AppText`, `AppButton`, `AppInput`, `AppCard`, `AppIcon`, `ScreenContainer`, `ScreenHeader`, `AnimatedPressable`, `CustomTabBar`, `FilterChip`, `Skeleton`, `Toast`, `ConfirmDialog`, and `BrandMark`.
 
-## Icons and motion
-
-Phosphor is the only icon family, through `AppIcon`. Regular weight is the default. Selected tabs use fill. `expo-symbols` remains installed from the Expo template and is not used by screens.
-
-Motion tokens live in `src/theme/motion.ts`. Reanimated covers press scale, the tab indicator, skeleton pulse, the startup wordmark, and toast entrance. React Navigation keeps stack transitions. Dialogs use the native fade, or no animation when reduced motion is on. Haptics fire for a saved item, an updated item, a confirmed delete, and a tab change. Unsupported platforms ignore haptic errors.
+Appearance is a stack screen at `/settings`, opened from Home. It is not a tab. Status bar style follows the resolved mode. On Android, `expo-navigation-bar` sets the button style. Android 15 edge-to-edge does not provide a reliable navigation-bar background color.
 
 ## Splash
 
 `app.json` uses `userInterfaceStyle: automatic` and a light/dark `expo-splash-screen` image. The app calls `preventAutoHideAsync` and hides the native splash after fonts, the stored theme, and native database initialization settle. A failure still hides the splash. An eight-second timer also hides it so a hung startup cannot leave the splash up forever. A short in-app reveal then fades out, and is skipped when reduced motion is enabled.
 
-Native splash images and the automatic appearance are compiled into the native project. They are not fully visible in Expo Go until a new development or production build. The in-app reveal can be seen without that rebuild.
+Native splash images are compiled into the native project. They are not fully visible in Expo Go until a new development or production build.
 
-## Components
+## Dependencies used by this baseline
 
-`ThemeProvider`, `AppText`, `AppButton`, `AppInput`, `AppCard`, `AppIcon`, `ScreenContainer`, `ScreenHeader`, `AnimatedPressable`, `CustomTabBar`, `FilterChip`, `Skeleton`, `Toast`, `ConfirmDialog`, and `BrandMark`.
-
-Inventory totals come from the unfiltered item list. Search results do not change that count.
-
-## Dependencies added for this pass
-
-`expo-haptics`, `expo-navigation-bar`, `@react-native-async-storage/async-storage`, `react-native-svg`, `phosphor-react-native`, `@expo-google-fonts/manrope`, `@expo-google-fonts/cairo`. The Expo SDK was not changed.
-
-## Layout correction
-
-Shrink-wrapped text was measured before Manrope and Cairo finished loading, then not measured again. The last glyph was clipped, so Hagty, Home, and Inventory lost their final letter. The interface now mounts again after the fonts are ready, Android text uses `includeFontPadding: false`, and titles stretch to the row width instead of a tight text box.
-
-Tab screens had dropped the top safe-area edge, so headers drew under the status bar. Nested screens do the same and always show a back button. Add, edit, and details hide the tab bar by finding the tab navigator, not the nearest stack. The gear button in the screenshots is not drawn by Hagty.
+`expo-haptics`, `expo-navigation-bar`, `@react-native-async-storage/async-storage`, `react-native-svg`, `phosphor-react-native`, `@expo-google-fonts/manrope`, and `@expo-google-fonts/cairo`. The Expo SDK was not changed for this baseline. A later approved redesign may add or replace a UI dependency.
 
 ## Manual checks
 
-These were not run on a device in this pass:
+These were not run on a device for this baseline:
 
 - Light, dark, and system theme, including a relaunch after changing Appearance.
 - Status bar and Android navigation buttons in both themes.
-- Arabic and mixed item names in the list, form, and details.
-- Font scaling and reduced motion.
+- Arabic and mixed item names.
+- Font scaling, reduced motion, and responsive layouts.
 - Create, edit, and delete haptics on a phone.
-- Tab indicator, press feedback, skeleton, toast, and delete dialog.
 - Keyboard over the inventory search field and the item form.
-- Native splash on a development build, including no white or black flash.
-- Small and large inventories, empty inventory, and empty search.
+- Native splash on a development build.
+- Empty inventory, empty search, and location filters.
