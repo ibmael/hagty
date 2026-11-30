@@ -1,0 +1,42 @@
+---
+description: Permanent Hagty project rules for local-first inventory app
+alwaysApply: true
+---
+
+# Hagty
+
+Premium dark-mode personal inventory app. Local-first.
+
+## Stack
+
+- Frontend: Expo, React Native, TypeScript, Expo Router in `front-end/`.
+- Local database: expo-sqlite.
+- State: Zustand.
+- Validation: Zod.
+- Backend: ASP.NET Core Web API in `back-end/`, Phase 6 only.
+
+## Design tokens
+
+- Background: `#101412`
+- Surface: `#191F1C`
+- Cards: `#222B26`
+- Primary: `#36C98F`
+- Text: `#F4F7F5`
+- Secondary: `#929D96`
+
+## Architecture
+
+- Separate UI, business logic, and data access.
+- UI does not access SQLite directly.
+- Repositories own data access.
+- Zod validates inputs and boundaries.
+- TypeScript strict mode.
+- No unnecessary dependencies.
+
+## Phases
+
+- Implement one phase at a time.
+- Never start a future phase without explicit approval.
+- Do not implement the backend before Phase 6 approval.
+- Inspect existing files before editing. Do not overwrite without inspection.
+- Keep implementation summaries concise.
